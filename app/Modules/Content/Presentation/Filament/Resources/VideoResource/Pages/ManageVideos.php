@@ -7,6 +7,7 @@ use App\Modules\Content\Application\BulkAddVideos;
 use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
+use App\Shared\Concerns\ReportsActionErrors;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Forms\Components\DatePicker;
@@ -44,7 +45,7 @@ class ManageVideos extends ManageRecords
                         ->persistent((bool) $result['failed'])
                         ->send();
                 }),
-            CreateAction::make()->label('Thêm video')->using(fn (array $data) => app(SaveVideo::class)->handle($data)),
+            CreateAction::make()->label('Thêm video')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data))),
         ];
     }
 }

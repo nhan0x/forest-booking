@@ -9,6 +9,7 @@ use App\Modules\Creators\Presentation\Filament\Resources\CreatorResource;
 use App\Modules\Identity\Presentation\Filament\Resources\UserResource;
 use App\Modules\Payments\Presentation\Filament\Resources\PaymentResource;
 use App\Modules\Reporting\Presentation\Filament\Pages\Overview;
+use App\Modules\Reporting\Presentation\Filament\Pages\Tasks;
 use App\Modules\Reporting\Presentation\Filament\Resources\AuditLogResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
@@ -40,7 +41,7 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode(false)
             ->sidebarWidth('235px')
             ->homeUrl(fn () => Overview::getUrl())
-            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=2">'))
+            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=4">'))
             ->renderHook('panels::auth.login.form.after', fn () => view('filament.demo-notice'))
             ->colors([
                 'primary' => Color::Emerald,
@@ -57,6 +58,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 Overview::class,
+                Tasks::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([

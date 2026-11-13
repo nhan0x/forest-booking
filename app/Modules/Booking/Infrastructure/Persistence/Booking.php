@@ -4,6 +4,7 @@ namespace App\Modules\Booking\Infrastructure\Persistence;
 
 use App\Models\User;
 use App\Modules\Booking\Domain\BookingAmounts;
+use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use App\Modules\Payments\Infrastructure\Persistence\Payment;
@@ -16,9 +17,39 @@ class Booking extends Model
 {
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        static::saved(fn (self $booking) => $booking->refreshStage());
+    }
+
     protected function casts(): array
     {
-        return ['cooperation_month' => 'date', 'sent_at' => 'date', 'sample_products' => 'array', 'fee' => 'integer'];
+        return ['cooperation_month' => 'date', 'sent_at' => 'date', 'air_deadline' => 'date', 'sample_products' => 'array', 'fee' => 'integer', 'awaiting_demo' => 'boolean', 'stage' => BookingStage::class];
+    }
+
+    /**
+     * Recompute the stage from clips, payments and sample status. Saved quietly: it is derived data, not an edit.
+     */
+    public function refreshStage(): BookingStage
+    {
+        $this->unsetRelation('videos')->unsetRelation('payments');
+        $stage = BookingStage::derive($this->status, $this->sample_status, (bool) $this->awaiting_demo, $this->videos->count(), $this->promised_clips, $this->balance);
+        if ($this->stage !== $stage) {
+            $this->stage = $stage;
+            $this->saveQuietly();
+        }
+
+        return $stage;
+    }
+
+    public function getIsOverdueAttribute(): bool
+    {
+        return $this->air_deadline !== null && $this->air_deadline->lt(today()) && in_array($this->stage, BookingStage::waitingForClips(), true);
+    }
+
+    public function scopeOverdue(Builder $q): Builder
+    {
+        return $q->whereDate('air_deadline', '<', today())->whereIn('stage', array_map(fn (BookingStage $s) => $s->value, BookingStage::waitingForClips()));
     }
 
     public function creator(): BelongsTo

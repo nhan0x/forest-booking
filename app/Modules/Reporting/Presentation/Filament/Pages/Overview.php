@@ -13,7 +13,7 @@ class Overview extends Page
 
     protected static ?string $navigationLabel = 'Tổng quan';
 
-    protected static ?int $navigationSort = 1;
+    protected static ?int $navigationSort = 0;
 
     protected static ?string $slug = 'overview';
 

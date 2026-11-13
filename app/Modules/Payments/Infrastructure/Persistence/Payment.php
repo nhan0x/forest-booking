@@ -11,6 +11,12 @@ class Payment extends Model
 {
     protected $guarded = [];
 
+    protected static function booted(): void
+    {
+        static::saved(fn (self $model) => $model->booking?->refreshStage());
+        static::deleted(fn (self $model) => $model->booking?->refreshStage());
+    }
+
     protected function casts(): array
     {
         return ['paid_at' => 'date', 'amount' => 'integer'];

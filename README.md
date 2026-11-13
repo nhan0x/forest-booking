@@ -22,6 +22,10 @@ Dữ liệu giả lập nằm trong `database/seeders/data/mock-booking.json`. K
 - Video: chọn đợt, ngày đăng thực tế, sản phẩm, mã ads; kiểm tra trùng theo ID video. Link rút gọn vt.tiktok.com được tự mở để lấy ID (chỉ gọi tới tên miền tiktok.com). Nút "Dán nhiều link" thêm nhiều video vào một đợt, bỏ qua link trùng và báo lại từng link lỗi.
 - Thanh toán: ghi từng khoản thực trả, ngày và mã giao dịch; tính dư nợ, chặn nhập vượt. Chỉ quản lý/kế toán được ghi nhận; chưa có nghiệp vụ điều chỉnh/hoàn tiền.
 - Tổng quan: lọc tháng và nhân viên; đếm KOC duy nhất, clip theo tháng đăng; đợt và dư nợ theo nhóm tháng hợp tác. Các khoản chưa rõ phí được tách khỏi tổng tiền.
+- Bước tiến độ tự tính cho mỗi đợt: chưa gửi mẫu → đã gửi mẫu → demo → đang air → đủ clip, chờ thanh toán → hoàn tất (đợt nhập từ Sheet chưa rõ thì ghi "Chưa rõ"). Hạn air mặc định 7 ngày sau ngày gửi mẫu, sửa được; quá hạn tô đỏ.
+- Việc cần làm hôm nay: quá hạn, sắp đến hạn, nhắc KOC sau 3 ngày, chưa đặt hạn, demo, chờ thanh toán, chưa rõ phí, xin mã ads. Tự biến mất khi dữ liệu được cập nhật.
+- Chống trùng KOC: khi tạo/sửa đợt, nếu nhân viên khác đang book KOC đó trong ±2 tháng hoặc KOC bị gắn "Không book", phải tích xác nhận; xác nhận được ghi vào ghi chú đợt.
+- Hồ sơ KOC: số đợt, số clip, mức phí, đã trả, nhân viên từng làm, tỷ lệ air đúng hạn, số đợt gửi mẫu > 30 ngày chưa có clip; quản lý gắn nhãn Tin cậy / Không book.
 - Cảnh báo gửi mẫu đủ ba ngày chưa có video, thiếu mã ads, chưa rõ phí.
 - Nhân viên chỉ thấy dữ liệu được giao; quản lý/kế toán thấy toàn đội. Chính sách quyền áp dụng tại máy chủ.
 - Nhật ký thay đổi: quản lý/kế toán xem ai sửa gì, trước → sau, lọc theo đối tượng, người, ngày. Mỗi lần nhập file cũng được ghi lại.

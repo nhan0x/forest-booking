@@ -4,6 +4,8 @@ namespace App\Modules\Payments\Presentation\Filament\Resources\PaymentResource\P
 
 use App\Modules\Payments\Application\RecordPayment;
 use App\Modules\Payments\Presentation\Filament\Resources\PaymentResource;
+use App\Shared\Concerns\ReportsActionErrors;
+use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
 
@@ -13,6 +15,6 @@ class ManagePayments extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Ghi nhận thanh toán')->using(fn (array $data) => app(RecordPayment::class)->handle($data))];
+        return [CreateAction::make()->label('Ghi nhận thanh toán')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RecordPayment::class)->handle($data)))];
     }
 }

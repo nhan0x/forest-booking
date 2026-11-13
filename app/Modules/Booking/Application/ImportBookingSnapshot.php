@@ -3,6 +3,7 @@
 namespace App\Modules\Booking\Application;
 
 use App\Models\User;
+use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -106,6 +107,8 @@ final class ImportBookingSnapshot
                 'changes' => json_encode(['file_sha256' => $snapshot['sha256'], ...$stats], JSON_UNESCAPED_UNICODE),
                 'created_at' => now(), 'updated_at' => now(),
             ]);
+            $touched = DB::table('booking_source_rows')->where('snapshot_hash', $snapshot['sha256'])->whereNotNull('booking_id')->distinct()->pluck('booking_id');
+            Booking::with(['videos', 'payments'])->whereIn('id', $touched)->get()->each->refreshStage();
             $dryRun ? DB::rollBack() : DB::commit();
         } catch (\Throwable $e) {
             DB::rollBack();

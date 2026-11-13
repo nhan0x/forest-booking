@@ -5,6 +5,8 @@ namespace App\Modules\Content\Presentation\Filament\Resources;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
+use App\Shared\Concerns\ReportsActionErrors;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
@@ -60,7 +62,7 @@ class VideoResource extends Resource
             Filter::make('period')->label('Ngày đăng')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])->query(fn (Builder $q, array $data) => $q->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '<=', $v))),
             Filter::make('missing_date')->label('Thiếu ngày đăng')->query(fn (Builder $q) => $q->whereNull('published_at')),
             Filter::make('missing_ads')->label('Thiếu mã ads')->query(fn (Builder $q) => $q->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', ''))),
-        ])->recordActions([EditAction::make()->label('Sửa')->using(fn (Video $record, array $data) => app(SaveVideo::class)->handle($data, $record))])->defaultSort('published_at', 'desc')->poll('15s')->striped();
+        ])->recordActions([EditAction::make()->label('Sửa')->using(fn (Video $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data, $record)))])->defaultSort('published_at', 'desc')->poll('15s')->striped();
     }
 
     public static function getEloquentQuery(): Builder

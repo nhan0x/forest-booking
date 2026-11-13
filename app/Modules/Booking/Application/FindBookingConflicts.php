@@ -1,0 +1,42 @@
+<?php
+
+namespace App\Modules\Booking\Application;
+
+use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Creators\Infrastructure\Persistence\Creator;
+use Carbon\CarbonImmutable;
+
+/**
+ * Warns before two staff members work the same KOC at the same time, or before booking a blacklisted KOC.
+ */
+final class FindBookingConflicts
+{
+    /** Bookings by other staff within this many months either side count as a clash. */
+    public const WINDOW_MONTHS = 2;
+
+    /**
+     * @return list<string> Human-readable warnings; empty when it is safe to book.
+     */
+    public function warnings(?int $creatorId, ?string $month, ?int $ownerId, ?int $exceptBookingId = null): array
+    {
+        if (! $creatorId) {
+            return [];
+        }
+        $warnings = [];
+        $creator = Creator::find($creatorId);
+        if ($creator?->rating === 'blacklist') {
+            $warnings[] = 'KOC đang trong danh sách KHÔNG BOOK'.($creator->rating_note ? ': '.$creator->rating_note : '.');
+        }
+        $center = CarbonImmutable::parse($month ?: today())->startOfMonth();
+        $clashes = Booking::with('owner')->where('creator_id', $creatorId)->where('status', 'active')
+            ->when($ownerId, fn ($q) => $q->where('owner_id', '!=', $ownerId))
+            ->when($exceptBookingId, fn ($q) => $q->whereKeyNot($exceptBookingId))
+            ->whereBetween('cooperation_month', [$center->subMonths(self::WINDOW_MONTHS)->toDateString(), $center->addMonths(self::WINDOW_MONTHS)->endOfMonth()->toDateString()])
+            ->orderByDesc('cooperation_month')->get();
+        foreach ($clashes as $clash) {
+            $warnings[] = $clash->owner->name.' đang book KOC này: đợt '.$clash->code.' tháng '.$clash->cooperation_month->format('m/Y').' ('.$clash->stage->label().').';
+        }
+
+        return $warnings;
+    }
+}
