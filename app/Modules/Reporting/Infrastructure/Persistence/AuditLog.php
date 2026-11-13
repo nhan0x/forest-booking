@@ -3,6 +3,7 @@
 namespace App\Modules\Reporting\Infrastructure\Persistence;
 
 use App\Models\User;
+use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -28,11 +29,25 @@ class AuditLog extends Model
         'sent_at' => 'Ngày gửi mẫu', 'status' => 'Trạng thái', 'notes' => 'Ghi chú', 'url' => 'Link', 'product' => 'Sản phẩm',
         'published_at' => 'Ngày đăng', 'ads_code' => 'Mã ads', 'clip_fee' => 'Phí clip', 'amount' => 'Số tiền', 'paid_at' => 'Ngày trả',
         'reference' => 'Mã giao dịch', 'name' => 'Tên', 'tiktok_id' => 'ID TikTok', 'contact' => 'Liên hệ', 'booking_id' => 'Đợt',
+        'payee' => 'Nhận tiền', 'decision_note' => 'Lý do', 'kind' => 'Loại', 'air_deadline' => 'Hạn air', 'awaiting_demo' => 'Đang làm demo',
+        'rating' => 'Đánh giá', 'rating_note' => 'Lý do đánh giá', 'source_payment' => 'Thanh toán (Sheet)',
     ];
+
+    /** @var array<string, array<string, string>> */
+    private const VALUE_LABELS = [
+        'status' => ['pending' => 'Chờ duyệt', 'approved' => 'Đã duyệt', 'paid' => 'Đã chuyển', 'rejected' => 'Từ chối', 'active' => 'Đang hợp tác', 'cancelled' => 'Đã hủy'],
+        'kind' => ['payment' => 'Chi', 'refund' => 'Hoàn tiền'],
+        'fee_type' => ['batch' => 'Cả đợt', 'clip' => 'Mỗi clip', 'unknown' => 'Chưa rõ'],
+        'sample_status' => ['pending' => 'Chưa gửi', 'sent' => 'Đã gửi', 'unknown' => 'Chưa rõ'],
+        'rating' => ['trusted' => 'Tin cậy', 'normal' => 'Bình thường', 'blacklist' => 'Không book'],
+        'awaiting_demo' => ['0' => 'Không', '1' => 'Có'],
+    ];
+
+    private const DATE_FIELDS = ['sent_at', 'paid_at', 'published_at', 'air_deadline', 'cooperation_month'];
 
     private const MONEY_FIELDS = ['fee', 'clip_fee', 'amount'];
 
-    private const HIDDEN_FIELDS = ['id', 'created_at', 'updated_at', 'video_key', 'code', 'created_by', 'recorded_by'];
+    private const HIDDEN_FIELDS = ['id', 'created_at', 'updated_at', 'video_key', 'code', 'created_by', 'recorded_by', 'requested_by', 'decided_by', 'decided_at', 'payment_request_id', 'stage', 'resolved_by'];
 
     protected $guarded = [];
 
@@ -94,6 +109,12 @@ class AuditLog extends Model
     {
         if ($value === null || $value === '') {
             return '(trống)';
+        }
+        if (isset(self::VALUE_LABELS[$field][(string) $value])) {
+            return self::VALUE_LABELS[$field][(string) $value];
+        }
+        if (in_array($field, self::DATE_FIELDS, true) && is_string($value) && preg_match('/^\d{4}-\d{2}-\d{2}/', $value)) {
+            return Carbon::parse($value)->format($field === 'cooperation_month' ? 'm/Y' : 'd/m/Y');
         }
         if (in_array($field, self::MONEY_FIELDS, true) && is_numeric($value)) {
             return number_format((int) $value, 0, ',', '.').' đ';

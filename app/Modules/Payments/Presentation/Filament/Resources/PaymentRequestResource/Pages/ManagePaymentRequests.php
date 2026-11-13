@@ -25,7 +25,7 @@ class ManagePaymentRequests extends ManageRecords
                 ->action(fn () => XlsxWriter::download('chuyen-khoan-'.now()->format('Ymd-Hi').'.xlsx', 'Chuyển khoản', ['STT', 'Mã đợt', 'KOC', 'Phụ trách', 'Số tiền (đ)', 'Thông tin nhận tiền', 'Nội dung chuyển khoản', 'Người duyệt', 'Ngày duyệt'],
                     PaymentRequest::visibleTo(auth()->user())->where('status', 'approved')->with(['booking.creator', 'booking.owner', 'decider'])->orderBy('decided_at')->get()->values()
                         ->map(fn (PaymentRequest $r, int $i) => [$i + 1, $r->booking->code, '@'.$r->booking->creator->tiktok_id, $r->booking->owner->name, $r->amount, $r->payee, 'FOREST '.$r->booking->code, $r->decider?->name, $r->decided_at?->format('d/m/Y')]))),
-            CreateAction::make()->label('Đề xuất chi')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RequestPayment::class)->handle($data))),
+            CreateAction::make()->label('Đề xuất chi')->modalHeading('Đề xuất chi cho một đợt')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RequestPayment::class)->handle($data))),
         ];
     }
 }

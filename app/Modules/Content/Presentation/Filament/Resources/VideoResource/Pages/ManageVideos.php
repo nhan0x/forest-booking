@@ -45,7 +45,7 @@ class ManageVideos extends ManageRecords
                         ->persistent((bool) $result['failed'])
                         ->send();
                 }),
-            CreateAction::make()->label('Thêm video')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data))),
+            CreateAction::make()->label('Thêm video')->modalHeading('Thêm một video')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data))),
         ];
     }
 }

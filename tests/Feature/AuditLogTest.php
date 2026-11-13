@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Booking\Application\SaveBooking;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Payments\Infrastructure\Persistence\PaymentRequest;
 use App\Modules\Reporting\Infrastructure\Persistence\AuditLog;
 use App\Modules\Reporting\Presentation\Filament\Resources\AuditLogResource\Pages\ListAuditLogs;
 use Filament\Facades\Filament;
@@ -35,6 +36,11 @@ class AuditLogTest extends TestCase
         $this->assertSame($manager->id, $log->actor_id);
         $this->assertContains('Phí: '.number_format($oldFee, 0, ',', '.').' đ → '.number_format($oldFee + 50000, 0, ',', '.').' đ', $log->change_lines);
         Livewire::test(ListAuditLogs::class)->assertCanSeeTableRecords([$log]);
+
+        $request = PaymentRequest::create(['booking_id' => $booking->id, 'requested_by' => $booking->owner_id, 'amount' => 1000, 'status' => 'pending']);
+        $request->update(['status' => 'approved', 'decided_by' => $manager->id, 'decided_at' => now()]);
+        $lines = AuditLog::where('entity_id', $request->id)->where('event', 'updated')->latest('id')->firstOrFail()->change_lines;
+        $this->assertSame(['Trạng thái: Chờ duyệt → Đã duyệt'], $lines);
     }
 
     public function test_only_manager_and_finance_can_open_audit_log(): void
