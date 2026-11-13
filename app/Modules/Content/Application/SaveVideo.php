@@ -11,6 +11,8 @@ use Illuminate\Validation\ValidationException;
 
 final class SaveVideo
 {
+    public function __construct(private ResolveTikTokLink $resolver) {}
+
     public function handle(array $data, ?Video $video = null): Video
     {
         $video ? Gate::authorize('update', $video) : Gate::authorize('create', Video::class);
@@ -19,8 +21,16 @@ final class SaveVideo
             'product' => ['required', 'in:Dầu ủ,Xịt,Cặp gội xả,Combo ủ xịt'], 'published_at' => ['required', 'date'],
             'ads_code' => ['nullable', 'string', 'max:2000'], 'clip_fee' => ['nullable', 'integer', 'min:0'],
         ])->validate();
+        $url = trim($data['url']);
+        if (! ResolveTikTokLink::parseFull($url) && ResolveTikTokLink::isShort($url)) {
+            $resolved = $this->resolver->resolve($url);
+            if (! $resolved) {
+                throw ValidationException::withMessages(['data.url' => 'Không mở được link rút gọn. Mở link trong trình duyệt rồi dán link đầy đủ có /video/ID.']);
+            }
+            $url = $resolved['url'];
+        }
 
-        return DB::transaction(function () use ($data, $video) {
+        return DB::transaction(function () use ($data, $video, $url) {
             $booking = Booking::query()->visibleTo(auth()->user())->lockForUpdate()->findOrFail($data['booking_id']);
             Gate::authorize('update', $booking);
             if ($video && $video->booking_id !== $booking->id) {
@@ -29,17 +39,19 @@ final class SaveVideo
             if ($booking->status !== 'active') {
                 throw ValidationException::withMessages(['data.booking_id' => 'Đợt đã hủy không thể nhận video.']);
             }
-            $url = trim($data['url']);
-            if (! preg_match('~^https://(?:www\.)?tiktok\.com/@[^/]+/video/(\d+)~i', $url, $matches)) {
+            $full = ResolveTikTokLink::parseFull($url);
+            if (! $full) {
                 if (! ($video && str_starts_with($video->video_key, 'DEMO-') && $url === $video->url)) {
-                    throw ValidationException::withMessages(['data.url' => 'Dùng link TikTok đầy đủ có /video/ID; link rút gọn cần mở và lấy link đầy đủ.']);
+                    throw ValidationException::withMessages(['data.url' => 'Dùng link TikTok có /video/ID hoặc link rút gọn vt.tiktok.com.']);
                 }
                 $key = $video->video_key;
             } else {
-                $key = $matches[1];
+                $key = $full['video_id'];
+                $url = ResolveTikTokLink::canonical($full['handle'] ?: $booking->creator->tiktok_id, $key);
             }
-            if (Video::where('video_key', $key)->when($video, fn ($q) => $q->whereKeyNot($video->id))->exists()) {
-                throw ValidationException::withMessages(['data.url' => 'Video đã tồn tại trong hệ thống.']);
+            $existing = Video::with('booking.owner')->where('video_key', $key)->when($video, fn ($q) => $q->whereKeyNot($video->id))->first();
+            if ($existing) {
+                throw ValidationException::withMessages(['data.url' => 'Video đã có trong đợt '.$existing->booking->code.' ('.$existing->booking->owner->name.').']);
             }
             $data['video_key'] = $key;
             $data['url'] = $url;

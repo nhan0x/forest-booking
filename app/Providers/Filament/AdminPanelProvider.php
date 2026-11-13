@@ -9,6 +9,7 @@ use App\Modules\Creators\Presentation\Filament\Resources\CreatorResource;
 use App\Modules\Identity\Presentation\Filament\Resources\UserResource;
 use App\Modules\Payments\Presentation\Filament\Resources\PaymentResource;
 use App\Modules\Reporting\Presentation\Filament\Pages\Overview;
+use App\Modules\Reporting\Presentation\Filament\Resources\AuditLogResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -51,6 +52,7 @@ class AdminPanelProvider extends PanelProvider
                 PaymentResource::class,
                 CreatorResource::class,
                 UserResource::class,
+                AuditLogResource::class,
             ])
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([

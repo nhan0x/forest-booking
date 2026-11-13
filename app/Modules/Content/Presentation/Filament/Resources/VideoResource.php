@@ -36,7 +36,7 @@ class VideoResource extends Resource
     {
         return $schema->components([
             Select::make('booking_id')->label('Đợt hợp tác')->options(fn () => Booking::visibleTo(auth()->user())->with('creator')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))->searchable()->required()->disabledOn('edit')->dehydrated(),
-            TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)->helperText('Dùng link đầy đủ có /video/ID để kiểm tra trùng.'),
+            TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)->helperText('Dán link đầy đủ hoặc link rút gọn vt.tiktok.com; hệ thống tự lấy ID để kiểm tra trùng.'),
             Select::make('product')->label('Sản phẩm gắn link')->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt'])->required(),
             DatePicker::make('published_at')->label('Ngày đăng thực tế')->default(today())->required()->helperText('Clip bù vẫn tính sản lượng theo ngày này.'),
             Textarea::make('ads_code')->label('Mã ads')->maxLength(2000),

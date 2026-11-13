@@ -45,8 +45,8 @@ class BookingResource extends Resource
                 Select::make('owner_id')->label('Người phụ trách')->options(User::where('role', 'staff')->pluck('name', 'id'))->default(fn () => auth()->id())->disabled(fn () => auth()->user()->role === 'staff')->dehydrated()->required(),
                 DatePicker::make('cooperation_month')->label('Tháng hợp tác')->displayFormat('m/Y')->default('2026-11-01')->required(),
                 TextInput::make('promised_clips')->label('Số clip đã hẹn')->integer()->minValue(1)->required(),
-                TextInput::make('fee')->label('Phí cast (VND)')->integer()->minValue(0)->helperText('0 = freecast; để trống = chưa rõ phí.'),
-                Select::make('fee_type')->label('Cách tính phí')->options(['batch' => 'Cả đợt', 'clip' => 'Mỗi clip'])->required()->default('batch'),
+                TextInput::make('fee')->label('Phí cast (VND)')->integer()->minValue(0)->required(fn (?Booking $record) => $record?->fee !== null || $record === null)->helperText('Bắt buộc. Nhập 0 nếu freecast.'),
+                Select::make('fee_type')->label('Cách tính phí')->options(['batch' => 'Cả đợt', 'clip' => 'Mỗi clip'])->required()->helperText('Bắt buộc chọn để tính công nợ đúng.'),
             ])->columns(2),
             Section::make('Mẫu gửi & theo dõi')->schema([
                 Select::make('sample_products')->label('Sản phẩm mẫu gửi')->multiple()->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt'])->required(),

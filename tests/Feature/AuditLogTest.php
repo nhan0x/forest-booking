@@ -1,0 +1,48 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Modules\Booking\Application\SaveBooking;
+use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Reporting\Infrastructure\Persistence\AuditLog;
+use App\Modules\Reporting\Presentation\Filament\Resources\AuditLogResource\Pages\ListAuditLogs;
+use Filament\Facades\Filament;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class AuditLogTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+    }
+
+    public function test_booking_edit_shows_readable_before_and_after_in_audit_log(): void
+    {
+        $manager = User::where('role', 'manager')->firstOrFail();
+        $this->actingAs($manager);
+        $booking = Booking::where('fee_type', 'batch')->whereNotNull('promised_clips')->firstOrFail();
+        $oldFee = $booking->fee;
+        app(SaveBooking::class)->handle([...$booking->only(['creator_id', 'owner_id', 'fee_type', 'promised_clips', 'sample_products', 'sample_status', 'status', 'notes']), 'cooperation_month' => $booking->cooperation_month->toDateString(), 'sent_at' => $booking->sent_at?->toDateString(), 'fee' => $oldFee + 50000], $booking);
+
+        $log = AuditLog::where('entity_id', $booking->id)->where('event', 'updated')->latest('id')->firstOrFail();
+        $this->assertSame($manager->id, $log->actor_id);
+        $this->assertContains('Phí: '.$oldFee.' → '.($oldFee + 50000), $log->change_lines);
+        Livewire::test(ListAuditLogs::class)->assertCanSeeTableRecords([$log]);
+    }
+
+    public function test_only_manager_and_finance_can_open_audit_log(): void
+    {
+        foreach (['manager' => 200, 'finance' => 200, 'staff' => 403] as $role => $status) {
+            $this->flushSession();
+            $this->actingAs(User::where('role', $role)->firstOrFail());
+            $this->get('/admin/audit-logs')->assertStatus($status);
+        }
+    }
+}

@@ -19,11 +19,11 @@ final class SaveBooking
         $booking ? Gate::authorize('update', $booking) : Gate::authorize('create', Booking::class);
         $data = Validator::make($data, [
             'creator_id' => ['required', 'integer', 'exists:creators,id'], 'owner_id' => ['required', 'integer', 'exists:users,id'],
-            'cooperation_month' => ['required', 'date'], 'fee' => ['nullable', 'integer', 'min:0'], 'fee_type' => ['required', 'in:batch,clip'],
+            'cooperation_month' => ['required', 'date'], 'fee' => [$booking && $booking->fee === null ? 'nullable' : 'required', 'integer', 'min:0'], 'fee_type' => ['required', 'in:batch,clip'],
             'promised_clips' => ['required', 'integer', 'min:1'], 'sample_products' => ['required', 'array', 'min:1'],
             'sample_products.*' => ['in:Dầu ủ,Xịt,Cặp gội xả,Combo ủ xịt'], 'sample_status' => ['required', 'in:pending,sent'],
             'sent_at' => ['nullable', 'date'], 'status' => ['required', 'in:active,cancelled'], 'notes' => ['nullable', 'string', 'max:10000'],
-        ])->validate();
+        ], ['fee.required' => 'Nhập phí đã thỏa thuận (0 nếu freecast).', 'fee_type.required' => 'Chọn phí tính cả đợt hay mỗi clip.'])->validate();
         if (! User::whereKey($data['owner_id'])->where('role', 'staff')->exists()) {
             throw ValidationException::withMessages(['data.owner_id' => 'Chọn nhân viên phụ trách.']);
         }

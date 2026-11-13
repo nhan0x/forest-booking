@@ -9,12 +9,12 @@ class BookingSourceRowPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->role === 'manager';
+        return in_array($user->role, ['manager', 'staff'], true);
     }
 
     public function view(User $user, BookingSourceRow $record): bool
     {
-        return $this->viewAny($user);
+        return $user->role === 'manager' || ($user->role === 'staff' && $record->owner_id === $user->id);
     }
 
     public function create(User $user): bool
@@ -22,9 +22,12 @@ class BookingSourceRowPolicy
         return false;
     }
 
+    /**
+     * Marking a source row as handled; the raw sheet cells themselves are never editable.
+     */
     public function update(User $user, BookingSourceRow $record): bool
     {
-        return false;
+        return $this->view($user, $record);
     }
 
     public function delete(User $user, BookingSourceRow $record): bool

@@ -9,5 +9,5 @@ class ListSourceRows extends ListRecords
 {
     protected static string $resource = BookingSourceRowResource::class;
 
-    protected ?string $subheading = 'Giữ nguyên từng ô nguồn. Dữ liệu chưa rõ ngày, phí hoặc ID cần đối chiếu trước khi chốt báo cáo.';
+    protected ?string $subheading = 'Mỗi dòng giữ nguyên ô gốc từ Google Sheets. Sửa dữ liệu ở Hợp tác/Video rồi bấm "Đã xử lý". Nếu sheet sửa lại dòng đã xử lý, dòng sẽ tự quay về danh sách cần xử lý.';
 }

@@ -18,13 +18,14 @@ Dữ liệu giả lập nằm trong `database/seeders/data/mock-booking.json`. K
 
 ## Chức năng hiện có
 
-- Hợp tác: tạo mã cố định, chọn KOC, người phụ trách, tháng, số clip, phí cả đợt/mỗi clip, mẫu gửi và ngày gửi tự lưu.
-- Video: chọn đợt, ngày đăng thực tế, sản phẩm, mã ads; kiểm tra trùng ID video đầy đủ. Link rút gọn cần mở và lấy URL TikTok đầy đủ trước khi nhập.
+- Hợp tác: tạo mã cố định, chọn KOC, người phụ trách, tháng, số clip, phí cả đợt/mỗi clip, mẫu gửi và ngày gửi tự lưu. Đợt mới bắt buộc nhập phí (0 = freecast) và chọn cách tính phí; đợt nhập từ Sheet còn thiếu phí vẫn sửa được các trường khác.
+- Video: chọn đợt, ngày đăng thực tế, sản phẩm, mã ads; kiểm tra trùng theo ID video. Link rút gọn vt.tiktok.com được tự mở để lấy ID (chỉ gọi tới tên miền tiktok.com). Nút "Dán nhiều link" thêm nhiều video vào một đợt, bỏ qua link trùng và báo lại từng link lỗi.
 - Thanh toán: ghi từng khoản thực trả, ngày và mã giao dịch; tính dư nợ, chặn nhập vượt. Chỉ quản lý/kế toán được ghi nhận; chưa có nghiệp vụ điều chỉnh/hoàn tiền.
 - Tổng quan: lọc tháng và nhân viên; đếm KOC duy nhất, clip theo tháng đăng; đợt và dư nợ theo nhóm tháng hợp tác. Các khoản chưa rõ phí được tách khỏi tổng tiền.
 - Cảnh báo gửi mẫu đủ ba ngày chưa có video, thiếu mã ads, chưa rõ phí.
 - Nhân viên chỉ thấy dữ liệu được giao; quản lý/kế toán thấy toàn đội. Chính sách quyền áp dụng tại máy chủ.
-- Lịch sử thay đổi booking, video, KOC và thanh toán được ghi trong audit_logs; chưa có màn hình duyệt nhật ký.
+- Nhật ký thay đổi: quản lý/kế toán xem ai sửa gì, trước → sau, lọc theo đối tượng, người, ngày. Mỗi lần nhập file cũng được ghi lại.
+- Dòng cần xử lý: mỗi dòng Sheet có vấn đề (phí chưa rõ, thiếu ngày, video trùng, Sheet sửa sau khi nhập…) nằm trong hàng chờ; nhân viên chỉ thấy dòng của mình và bấm "Đã xử lý" kèm ghi chú.
 - Dashboard và bảng lấy lại dữ liệu mỗi 15 giây. Chưa dùng WebSocket.
 
 ## Module
@@ -48,6 +49,18 @@ php artisan serve --host=127.0.0.1 --port=8000
 ```
 
 Không cần Node để chạy giao diện này: dùng assets Filament đã biên dịch và public/css/forest.css. Trên máy hiện tại, `./php-local` thay cho `php` để dùng thư viện FreeType tương thích macOS; cấu hình local nằm trong .runtime và work, không dùng cho production.
+
+## Nhập lại từ Google Sheets
+
+Tải bản .xlsx gốc (File → Tải xuống → Microsoft Excel), rồi chạy thử trước:
+
+```sh
+./php-local artisan booking:import-xlsx "đường/dẫn/file.xlsx" --year=2026 --owners='{"Thảo":2,"Ngân":3}' --dry-run
+```
+
+Bỏ `--dry-run` để lưu. Có thể chạy lặp lại khi nhân viên còn dùng Sheet song song: dòng không đổi bị bỏ qua, dòng mới được thêm, dòng đã sửa giữ nguyên dữ liệu trên web nhưng quay về "Dòng cần xử lý" kèm chênh lệch từng ô; link air mới điền được thêm thành video. Tab "MINH NGÂN" được tính cho Ngân. File đã ẩn dữ liệu ("[Đã ẩn]", "ADS-MAU-…") sẽ bị từ chối.
+
+Sau khi nhập, chạy `./php-local artisan videos:resolve-short-links` để đổi link rút gọn thành ID video và đưa clip trùng vào hàng chờ.
 
 ## Kiểm tra
 

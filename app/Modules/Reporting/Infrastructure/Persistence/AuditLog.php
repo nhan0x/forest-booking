@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Modules\Reporting\Infrastructure\Persistence;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+class AuditLog extends Model
+{
+    /** @var array<string, string> */
+    public const ENTITY_LABELS = [
+        'App\Modules\Booking\Infrastructure\Persistence\Booking' => 'Hợp tác',
+        'App\Modules\Content\Infrastructure\Persistence\Video' => 'Video',
+        'App\Modules\Payments\Infrastructure\Persistence\Payment' => 'Thanh toán',
+        'App\Modules\Creators\Infrastructure\Persistence\Creator' => 'KOC',
+        'import' => 'Nhập dữ liệu',
+    ];
+
+    /** @var array<string, string> */
+    public const EVENT_LABELS = ['created' => 'Tạo mới', 'updated' => 'Cập nhật', 'imported' => 'Nhập file'];
+
+    /** @var array<string, string> */
+    private const FIELD_LABELS = [
+        'fee' => 'Phí', 'fee_type' => 'Cách tính phí', 'promised_clips' => 'Số clip hẹn', 'owner_id' => 'Người phụ trách',
+        'creator_id' => 'KOC', 'cooperation_month' => 'Tháng hợp tác', 'sample_products' => 'Mẫu gửi', 'sample_status' => 'Gửi mẫu',
+        'sent_at' => 'Ngày gửi mẫu', 'status' => 'Trạng thái', 'notes' => 'Ghi chú', 'url' => 'Link', 'product' => 'Sản phẩm',
+        'published_at' => 'Ngày đăng', 'ads_code' => 'Mã ads', 'clip_fee' => 'Phí clip', 'amount' => 'Số tiền', 'paid_at' => 'Ngày trả',
+        'reference' => 'Mã giao dịch', 'name' => 'Tên', 'tiktok_id' => 'ID TikTok', 'contact' => 'Liên hệ', 'booking_id' => 'Đợt',
+    ];
+
+    private const HIDDEN_FIELDS = ['id', 'created_at', 'updated_at', 'video_key', 'code', 'created_by', 'recorded_by'];
+
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return ['changes' => 'array'];
+    }
+
+    public function actor(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'actor_id');
+    }
+
+    public function getEntityLabelAttribute(): string
+    {
+        return self::ENTITY_LABELS[$this->entity_type] ?? class_basename($this->entity_type);
+    }
+
+    public function getEventLabelAttribute(): string
+    {
+        return self::EVENT_LABELS[$this->event] ?? $this->event;
+    }
+
+    /**
+     * Human-readable change lines such as "Phí: 200000 → 300000".
+     *
+     * @return list<string>
+     */
+    public function getChangeLinesAttribute(): array
+    {
+        $changes = $this->getAttribute('changes') ?? [];
+        if ($this->event === 'updated') {
+            $lines = [];
+            foreach ($changes['after'] ?? [] as $field => $after) {
+                if (in_array($field, self::HIDDEN_FIELDS, true)) {
+                    continue;
+                }
+                $lines[] = $this->fieldLabel($field).': '.$this->display($changes['before'][$field] ?? null).' → '.$this->display($after);
+            }
+
+            return $lines;
+        }
+        $lines = [];
+        foreach ($changes as $field => $value) {
+            if (! in_array($field, self::HIDDEN_FIELDS, true) && $value !== null && $value !== '') {
+                $lines[] = $this->fieldLabel($field).': '.$this->display($value);
+            }
+        }
+
+        return $lines;
+    }
+
+    private function fieldLabel(string $field): string
+    {
+        return self::FIELD_LABELS[$field] ?? $field;
+    }
+
+    private function display(mixed $value): string
+    {
+        if ($value === null || $value === '') {
+            return '(trống)';
+        }
+        if (is_array($value)) {
+            return json_encode($value, JSON_UNESCAPED_UNICODE);
+        }
+
+        return mb_strimwidth((string) $value, 0, 120, '…');
+    }
+}
