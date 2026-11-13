@@ -18,6 +18,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Navigation\NavigationGroup;
 use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Support\Colors\Color;
@@ -49,6 +50,13 @@ class AdminPanelProvider extends PanelProvider
             ->colors([
                 'primary' => Color::Emerald,
             ])
+            ->navigationGroups([
+                NavigationGroup::make('Hợp tác KOC'),
+                NavigationGroup::make('Thanh toán'),
+                NavigationGroup::make('Báo cáo'),
+                NavigationGroup::make('Quản trị')->collapsed(),
+            ])
+            ->sidebarCollapsibleOnDesktop()
             ->resources([
                 BookingResource::class,
                 BookingSourceRowResource::class,

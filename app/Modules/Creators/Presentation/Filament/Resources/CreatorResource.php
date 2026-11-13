@@ -32,7 +32,9 @@ class CreatorResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
 
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 3;
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Hợp tác KOC';
 
     public static function form(Schema $schema): Schema
     {

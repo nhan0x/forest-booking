@@ -19,7 +19,7 @@ class PaymentResource extends Resource
 {
     protected static ?string $model = Payment::class;
 
-    protected static ?string $navigationLabel = 'Thanh toán';
+    protected static ?string $navigationLabel = 'Sổ đã chuyển';
 
     protected static ?string $modelLabel = 'thanh toán';
 
@@ -27,7 +27,9 @@ class PaymentResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
 
-    protected static ?int $navigationSort = 4;
+    protected static ?int $navigationSort = 2;
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Thanh toán';
 
     public static function form(Schema $schema): Schema
     {

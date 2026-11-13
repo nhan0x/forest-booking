@@ -15,7 +15,9 @@ class CostReportPage extends Page
 
     protected static ?string $navigationLabel = 'Chi phí & hiệu quả';
 
-    protected static ?int $navigationSort = 7;
+    protected static ?int $navigationSort = 1;
+
+    protected static string|\UnitEnum|null $navigationGroup = 'Báo cáo';
 
     protected static ?string $slug = 'cost-report';
 
