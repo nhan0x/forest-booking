@@ -1,0 +1,78 @@
+<?php
+
+namespace App\Providers\Filament;
+
+use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
+use App\Modules\Booking\Presentation\Filament\Resources\BookingSourceRowResource;
+use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
+use App\Modules\Creators\Presentation\Filament\Resources\CreatorResource;
+use App\Modules\Identity\Presentation\Filament\Resources\UserResource;
+use App\Modules\Payments\Presentation\Filament\Resources\PaymentResource;
+use App\Modules\Reporting\Presentation\Filament\Pages\Overview;
+use Filament\Http\Middleware\Authenticate;
+use Filament\Http\Middleware\AuthenticateSession;
+use Filament\Http\Middleware\DisableBladeIconComponents;
+use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Panel;
+use Filament\PanelProvider;
+use Filament\Support\Colors\Color;
+use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
+use Illuminate\Cookie\Middleware\EncryptCookies;
+use Illuminate\Foundation\Http\Middleware\PreventRequestForgery;
+use Illuminate\Routing\Middleware\SubstituteBindings;
+use Illuminate\Session\Middleware\StartSession;
+use Illuminate\Support\HtmlString;
+use Illuminate\View\Middleware\ShareErrorsFromSession;
+
+class AdminPanelProvider extends PanelProvider
+{
+    public function panel(Panel $panel): Panel
+    {
+        return $panel
+            ->default()
+            ->id('admin')
+            ->path('admin')
+            ->login()
+            ->brandName('Forest Booking')
+            ->brandLogo(fn () => view('filament.brand'))
+            ->brandLogoHeight('42px')
+            ->darkMode(false)
+            ->sidebarWidth('235px')
+            ->homeUrl(fn () => Overview::getUrl())
+            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=2">'))
+            ->renderHook('panels::auth.login.form.after', fn () => view('filament.demo-notice'))
+            ->colors([
+                'primary' => Color::Emerald,
+            ])
+            ->resources([
+                BookingResource::class,
+                BookingSourceRowResource::class,
+                VideoResource::class,
+                PaymentResource::class,
+                CreatorResource::class,
+                UserResource::class,
+            ])
+            ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
+            ->pages([
+                Overview::class,
+            ])
+            ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
+            ->widgets([
+
+            ])
+            ->middleware([
+                EncryptCookies::class,
+                AddQueuedCookiesToResponse::class,
+                StartSession::class,
+                AuthenticateSession::class,
+                ShareErrorsFromSession::class,
+                PreventRequestForgery::class,
+                SubstituteBindings::class,
+                DisableBladeIconComponents::class,
+                DispatchServingFilamentEvent::class,
+            ])
+            ->authMiddleware([
+                Authenticate::class,
+            ]);
+    }
+}

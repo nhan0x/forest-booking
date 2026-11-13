@@ -1,0 +1,27 @@
+<?php
+
+namespace App\Providers;
+
+use App\Models\User;
+use App\Modules\Booking\Application\BookingSourceRowPolicy;
+use App\Modules\Booking\Infrastructure\Persistence\BookingSourceRow;
+use App\Modules\Identity\Application\UserPolicy;
+use App\Shared\Concerns\AuditObserver;
+use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\ServiceProvider;
+
+class AppServiceProvider extends ServiceProvider
+{
+    public function register(): void {}
+
+    public function boot(): void
+    {
+        Gate::policy(BookingSourceRow::class, BookingSourceRowPolicy::class);
+        Gate::policy(User::class, UserPolicy::class);
+        foreach (['Booking' => 'Booking', 'Content' => 'Video', 'Payments' => 'Payment', 'Creators' => 'Creator'] as $module => $model) {
+            $class = "App\\Modules\\{$module}\\Infrastructure\\Persistence\\{$model}";
+            Gate::policy($class, "App\\Modules\\{$module}\\Application\\{$model}Policy");
+            $class::observe(AuditObserver::class);
+        }
+    }
+}

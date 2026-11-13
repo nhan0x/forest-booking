@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Modules\Payments\Presentation\Filament\Resources;
+
+use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Payments\Infrastructure\Persistence\Payment;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+class PaymentResource extends Resource
+{
+    protected static ?string $model = Payment::class;
+
+    protected static ?string $navigationLabel = 'Thanh toán';
+
+    protected static ?string $modelLabel = 'thanh toán';
+
+    protected static ?string $pluralModelLabel = 'Thanh toán';
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
+
+    protected static ?int $navigationSort = 4;
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Select::make('booking_id')->label('Đợt thanh toán')->options(fn () => Booking::with(['creator', 'videos', 'payments'])->get()->filter(fn ($b) => $b->balance > 0)->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · còn '.number_format($b->balance).'đ']))->searchable()->required(),
+            TextInput::make('amount')->label('Số tiền thực trả (VND)')->integer()->minValue(1)->required(),
+            DatePicker::make('paid_at')->label('Ngày chuyển tiền')->default(today())->required()->maxDate(today()),
+            TextInput::make('reference')->label('Mã giao dịch / chứng từ')->maxLength(255),
+            Textarea::make('notes')->label('Ghi chú')->maxLength(2000)->columnSpanFull(),
+        ])->columns(2);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('booking.code')->label('Mã đợt')->searchable(),
+            TextColumn::make('booking.creator.name')->label('KOC')->searchable(),
+            TextColumn::make('booking.owner.name')->label('Phụ trách'),
+            TextColumn::make('amount')->label('Thực trả')->money('VND')->sortable(),
+            TextColumn::make('paid_at')->label('Ngày trả')->date('d/m/Y')->sortable(),
+            TextColumn::make('reference')->label('Mã giao dịch')->searchable(),
+            TextColumn::make('recorder.name')->label('Người ghi nhận'),
+        ])->defaultSort('paid_at', 'desc')->poll('15s')->striped()->description('Sổ ghi nhận tiền đã chuyển, không thực hiện chuyển khoản. Các khoản đã ghi được giữ nguyên để đối soát.');
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->whereHas('booking', fn ($q) => $q->visibleTo(auth()->user()))->with(['booking.creator', 'booking.owner', 'recorder']);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => PaymentResource\Pages\ManagePayments::route('/')];
+    }
+}

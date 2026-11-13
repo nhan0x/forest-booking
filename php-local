@@ -1,0 +1,4 @@
+#!/bin/zsh
+project_root="${0:A:h}"
+export DYLD_LIBRARY_PATH="$project_root/.runtime/lib"
+exec /opt/homebrew/bin/php "$@"

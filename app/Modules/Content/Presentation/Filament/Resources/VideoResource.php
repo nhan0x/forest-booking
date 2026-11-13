@@ -1,0 +1,75 @@
+<?php
+
+namespace App\Modules\Content\Presentation\Filament\Resources;
+
+use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Content\Application\SaveVideo;
+use App\Modules\Content\Infrastructure\Persistence\Video;
+use Filament\Actions\EditAction;
+use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Select;
+use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
+use Filament\Resources\Resource;
+use Filament\Schemas\Schema;
+use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
+use Filament\Tables\Filters\SelectFilter;
+use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
+
+class VideoResource extends Resource
+{
+    protected static ?string $model = Video::class;
+
+    protected static ?string $navigationLabel = 'Video';
+
+    protected static ?string $modelLabel = 'video';
+
+    protected static ?string $pluralModelLabel = 'Video';
+
+    protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-play-circle';
+
+    protected static ?int $navigationSort = 3;
+
+    public static function form(Schema $schema): Schema
+    {
+        return $schema->components([
+            Select::make('booking_id')->label('Đợt hợp tác')->options(fn () => Booking::visibleTo(auth()->user())->with('creator')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))->searchable()->required()->disabledOn('edit')->dehydrated(),
+            TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)->helperText('Dùng link đầy đủ có /video/ID để kiểm tra trùng.'),
+            Select::make('product')->label('Sản phẩm gắn link')->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt'])->required(),
+            DatePicker::make('published_at')->label('Ngày đăng thực tế')->default(today())->required()->helperText('Clip bù vẫn tính sản lượng theo ngày này.'),
+            Textarea::make('ads_code')->label('Mã ads')->maxLength(2000),
+            TextInput::make('clip_fee')->label('Phí clip (VND)')->integer()->minValue(0)->helperText('Chỉ dùng khi đợt tính phí mỗi clip; trống sẽ lấy đơn giá đợt.'),
+        ])->columns(2);
+    }
+
+    public static function table(Table $table): Table
+    {
+        return $table->columns([
+            TextColumn::make('booking.creator.name')->label('KOC')->searchable()->description(fn (Video $r) => '@'.$r->booking->creator->tiktok_id),
+            TextColumn::make('booking.code')->label('Đợt hợp tác')->searchable(),
+            TextColumn::make('booking.owner.name')->label('Phụ trách'),
+            TextColumn::make('product')->label('Sản phẩm')->badge()->color('info'),
+            TextColumn::make('published_at')->label('Ngày đăng')->date('d/m/Y')->placeholder('Chưa rõ ngày')->sortable(),
+            TextColumn::make('url')->label('Link video')->formatStateUsing(fn () => 'Mở video ↗')->url(fn (Video $r) => $r->url)->openUrlInNewTab()->color('primary'),
+            TextColumn::make('ads_code')->label('Mã ads')->limit(22)->copyable()->placeholder('Cần xin mã'),
+            TextColumn::make('clip_fee')->label('Phí clip')->money('VND')->placeholder('Phí cả đợt'),
+        ])->filters([
+            SelectFilter::make('product')->label('Sản phẩm')->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt']),
+            Filter::make('period')->label('Ngày đăng')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])->query(fn (Builder $q, array $data) => $q->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '<=', $v))),
+            Filter::make('missing_date')->label('Thiếu ngày đăng')->query(fn (Builder $q) => $q->whereNull('published_at')),
+            Filter::make('missing_ads')->label('Thiếu mã ads')->query(fn (Builder $q) => $q->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', ''))),
+        ])->recordActions([EditAction::make()->label('Sửa')->using(fn (Video $record, array $data) => app(SaveVideo::class)->handle($data, $record))])->defaultSort('published_at', 'desc')->poll('15s')->striped();
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->whereHas('booking', fn ($q) => $q->visibleTo(auth()->user()))->with(['booking.creator', 'booking.owner']);
+    }
+
+    public static function getPages(): array
+    {
+        return ['index' => VideoResource\Pages\ManageVideos::route('/')];
+    }
+}
