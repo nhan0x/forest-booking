@@ -30,6 +30,8 @@ class AuditLog extends Model
         'reference' => 'Mã giao dịch', 'name' => 'Tên', 'tiktok_id' => 'ID TikTok', 'contact' => 'Liên hệ', 'booking_id' => 'Đợt',
     ];
 
+    private const MONEY_FIELDS = ['fee', 'clip_fee', 'amount'];
+
     private const HIDDEN_FIELDS = ['id', 'created_at', 'updated_at', 'video_key', 'code', 'created_by', 'recorded_by'];
 
     protected $guarded = [];
@@ -68,7 +70,7 @@ class AuditLog extends Model
                 if (in_array($field, self::HIDDEN_FIELDS, true)) {
                     continue;
                 }
-                $lines[] = $this->fieldLabel($field).': '.$this->display($changes['before'][$field] ?? null).' → '.$this->display($after);
+                $lines[] = $this->fieldLabel($field).': '.$this->display($changes['before'][$field] ?? null, $field).' → '.$this->display($after, $field);
             }
 
             return $lines;
@@ -76,7 +78,7 @@ class AuditLog extends Model
         $lines = [];
         foreach ($changes as $field => $value) {
             if (! in_array($field, self::HIDDEN_FIELDS, true) && $value !== null && $value !== '') {
-                $lines[] = $this->fieldLabel($field).': '.$this->display($value);
+                $lines[] = $this->fieldLabel($field).': '.$this->display($value, $field);
             }
         }
 
@@ -88,10 +90,13 @@ class AuditLog extends Model
         return self::FIELD_LABELS[$field] ?? $field;
     }
 
-    private function display(mixed $value): string
+    private function display(mixed $value, string $field = ''): string
     {
         if ($value === null || $value === '') {
             return '(trống)';
+        }
+        if (in_array($field, self::MONEY_FIELDS, true) && is_numeric($value)) {
+            return number_format((int) $value, 0, ',', '.').' đ';
         }
         if (is_array($value)) {
             return json_encode($value, JSON_UNESCAPED_UNICODE);

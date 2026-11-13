@@ -33,7 +33,7 @@ class AuditLogTest extends TestCase
 
         $log = AuditLog::where('entity_id', $booking->id)->where('event', 'updated')->latest('id')->firstOrFail();
         $this->assertSame($manager->id, $log->actor_id);
-        $this->assertContains('Phí: '.$oldFee.' → '.($oldFee + 50000), $log->change_lines);
+        $this->assertContains('Phí: '.number_format($oldFee, 0, ',', '.').' đ → '.number_format($oldFee + 50000, 0, ',', '.').' đ', $log->change_lines);
         Livewire::test(ListAuditLogs::class)->assertCanSeeTableRecords([$log]);
     }
 
