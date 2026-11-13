@@ -12,6 +12,8 @@ Mở `http://127.0.0.1:8000/admin`. Nếu server đã tắt, chạy `python3 scr
 | Nhân viên | thao@forest.test | ForestDemo!2026 |
 | Nhân viên | ngan@forest.test | ForestDemo!2026 |
 | Nhân viên | nhu@forest.test | ForestDemo!2026 |
+
+Mỗi người tự đổi mật khẩu ở trang Hồ sơ (bấm vào avatar góc phải).
 | Kế toán | finance@forest.test | ForestDemo!2026 |
 
 Dữ liệu giả lập nằm trong `database/seeders/data/mock-booking.json`. Không có dữ liệu cá nhân thật. Các link video mẫu dùng example.com. Có một clip ngày 03/12/2026 để kiểm tra trường hợp trả bù đợt tháng 11, đây là tình huống giả lập có chủ đích.
@@ -66,7 +68,7 @@ Tải bản .xlsx gốc (File → Tải xuống → Microsoft Excel), rồi ch�
 ./php-local artisan booking:import-xlsx "đường/dẫn/file.xlsx" --year=2026 --owners='{"Thảo":2,"Ngân":3}' --dry-run
 ```
 
-Bỏ `--dry-run` để lưu. Có thể chạy lặp lại khi nhân viên còn dùng Sheet song song: dòng không đổi bị bỏ qua, dòng mới được thêm, dòng đã sửa giữ nguyên dữ liệu trên web nhưng quay về "Dòng cần xử lý" kèm chênh lệch từng ô; link air mới điền được thêm thành video. Tab "MINH NGÂN" được tính cho Ngân. File đã ẩn dữ liệu ("[Đã ẩn]", "ADS-MAU-…") sẽ bị từ chối.
+Bỏ `--dry-run` để lưu. Có thể chạy lặp lại khi nhân viên còn dùng Sheet song song: dòng không đổi bị bỏ qua, dòng mới được thêm, dòng đã sửa giữ nguyên dữ liệu trên web nhưng quay về "Dòng cần xử lý" kèm chênh lệch từng ô; link air mới điền được thêm thành video. Mặc định đọc tab của Thảo, Minh Ngân, Khánh Như, Gia Nhung và các tab "BOOKING KOC T12–T3" (người phụ trách lấy theo từng dòng, T12 tính năm 2025). --owners ánh xạ tên trong Sheet sang ID tài khoản, VD {"Thảo":2,"Ngân":3,"Minh Ngân":3,"Minh Ngân Khoa":3,"Khánh Như":4,"Gia Nhung":5,"Hoa":6,"Ngọc":7}. Dòng có cột phụ trách khác tên tab được đưa vào Dòng cần xử lý. File đã ẩn dữ liệu ("[Đã ẩn]", "ADS-MAU-…") sẽ bị từ chối.
 
 Sau khi nhập, chạy `./php-local artisan videos:resolve-short-links` để đổi link rút gọn thành ID video và đưa clip trùng vào hàng chờ.
 

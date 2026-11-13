@@ -40,6 +40,7 @@ class AdminPanelProvider extends PanelProvider
             ->id('admin')
             ->path('admin')
             ->login()
+            ->profile(isSimple: false)
             ->brandName('Forest Booking')
             ->brandLogo(fn () => view('filament.brand'))
             ->brandLogoHeight('42px')

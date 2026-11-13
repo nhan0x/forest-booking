@@ -69,6 +69,15 @@ class BookingSnapshotImportTest extends TestCase
         $this->assertDatabaseCount('audit_logs', 2);
     }
 
+    public function test_rows_can_carry_their_own_year_for_tabs_from_last_year(): void
+    {
+        $staff = User::factory()->create(['role' => 'staff']);
+        $snapshot = $this->snapshot();
+        $snapshot['rows'] = [[...$snapshot['rows'][0], 'sheet' => 'BOOKING KOC T12', 'month' => 12, 'year' => 2025]];
+        app(ImportBookingSnapshot::class)->handle($snapshot, 2026, ['Ngân' => $staff->id]);
+        $this->assertDatabaseHas('bookings', ['owner_id' => $staff->id, 'cooperation_month' => '2025-12-01']);
+    }
+
     public function test_masked_demo_export_is_refused_before_anything_is_written(): void
     {
         $staff = User::factory()->create(['role' => 'staff']);

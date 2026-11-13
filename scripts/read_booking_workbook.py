@@ -29,7 +29,7 @@ def read_sheets(path, owners):
             name = sheet.get('name')
             owner = next((o for marker, o in owners if marker in name.upper()), None)
             month = re.search(r'T(\d{1,2})\b', name)
-            if not owner or not month:
+            if owner is None or not month:
                 continue
             dest = rels[sheet.get(REL)]
             xml = ET.fromstring(book.read(dest.lstrip('/') if dest.startswith('/') else posixpath.join('xl', dest)))
@@ -71,10 +71,33 @@ def parse_fee(text):
     return amount, 'clip' if m[3] else 'unknown'
 
 
-def build_rows(name, owner, month, rows, merges):
+def canon(header):
+    """One name per meaning, whatever each staff member called the column."""
+    h = re.sub(r'\s+', ' ', header.strip().lower())
+    if h in ('id', 'id kênh'):
+        return 'id'
+    if h.startswith('cast'):
+        return 'cast'
+    if h.startswith('sản ph'):
+        return 'sản phẩm'
+    if h in ('cập nhật', 'tình trạng'):
+        return 'cập nhật'
+    if 'phụ trách' in h:
+        return 'phụ trách'
+    if h.startswith('tình hình thanh'):
+        return 'tình hình thanh toán'
+    if h in ('dịa chỉ',):
+        return 'địa chỉ'
+    return h
+
+
+def build_rows(name, owner, month, rows, merges, year=None):
     head = rows.get(1, {})
-    cols = {v.strip().lower(): k for k, v in head.items()}
+    cols = {}
+    for k, v in sorted(head.items(), key=lambda kv: (len(kv[0]), kv[0])):
+        cols.setdefault(canon(v), k)
     cols.setdefault('tên', 'A')
+    cols.setdefault('id', 'B')  # BOOKING KOC T12 has no header over the ID column.
     cols.setdefault('link air', 'L')  # Some Ngân tabs leave L1 empty while links sit in column L.
     merged = {}
     for ref in merges:
@@ -91,6 +114,12 @@ def build_rows(name, owner, month, rows, merges):
             return resolved.get(cols.get(key, ''), '').strip()
 
         issues = []
+        row_owner = re.sub(r'\s+', ' ', get('phụ trách')) if 'phụ trách' in cols else ''
+        if row_owner and owner and row_owner != owner:
+            issues.append(f'Tab của {owner} nhưng cột phụ trách ghi "{row_owner}"')
+        row_owner = row_owner or owner
+        if not row_owner:
+            issues.append('Chưa ghi người phụ trách')
         handle = get('id').lstrip('@').lower()
         if not re.fullmatch(r'[a-z0-9._]+', handle):
             handle = ''
@@ -113,7 +142,7 @@ def build_rows(name, owner, month, rows, merges):
         if url and not re.fullmatch(r'https?://(?:[a-z0-9-]+\.)?tiktok\.com/\S+', url, re.I):
             issues.append('Link cần đối chiếu')
         yield dict(
-            sheet=name, row=n, anchor=merged.get((cols.get('id', 'B'), n), n), owner=owner, month=month,
+            sheet=name, row=n, anchor=merged.get((cols.get('id', 'B'), n), n), owner=row_owner, month=month, year=year,
             handle=handle, name=get('tên') or handle, contact=get('địa chỉ') or get('thông tin nhận hàng'),
             fee=fee, fee_type=fee_type, source_fee=fee_text, source_payment=get('tình hình thanh toán'),
             status=get('cập nhật'), product=get('sản phẩm') or 'Chưa rõ', url=url, published_at=published,
@@ -125,13 +154,17 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('file')
     parser.add_argument('--owners', default='MINH NGÂN=Ngân,THẢO=Thảo,NGÂN=Ngân',
-                        help='Tab-name marker = owner name, checked in order (put longer markers first).')
+                        help='Tab-name marker = owner name, checked in order (put longer markers first). '
+                             'An empty owner (BOOKING KOC=) means: read the "Ng phụ trách" column of each row.')
+    parser.add_argument('--year-of', default='', help='Tab-name marker = year for tabs from another year, e.g. "BOOKING KOC T12=2025"')
     args = parser.parse_args()
     owners = [tuple(part.split('=', 1)) for part in args.owners.split(',')]
     owners = [(marker.strip().upper(), owner.strip()) for marker, owner in owners]
+    years = [tuple(part.split('=', 1)) for part in args.year_of.split(',') if '=' in part]
     out = []
-    for sheet in read_sheets(args.file, owners):
-        out.extend(build_rows(*sheet))
+    for name, owner, month, rows, merges in read_sheets(args.file, owners):
+        year = next((int(y) for marker, y in years if marker.strip().upper() in name.upper()), None)
+        out.extend(build_rows(name, owner, month, rows, merges, year))
     with open(args.file, 'rb') as f:
         digest = hashlib.sha256(f.read()).hexdigest()
     json.dump(dict(spreadsheet_id=SPREADSHEET_ID, sha256=digest, rows=out), sys.stdout, ensure_ascii=False)

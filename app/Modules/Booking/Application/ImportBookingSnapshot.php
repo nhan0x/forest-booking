@@ -26,7 +26,8 @@ final class ImportBookingSnapshot
                     continue;
                 }
                 $owner = (int) $owners[$r['owner']];
-                $month = sprintf('%04d-%02d-01', $year, $r['month']);
+                $rowYear = (int) ($r['year'] ?? $year);
+                $month = sprintf('%04d-%02d-01', $rowYear, $r['month']);
                 $key = hash('sha256', $snapshot['spreadsheet_id'].'|'.$r['sheet'].'|'.$r['row']);
                 $existing = DB::table('booking_source_rows')->where('source_key', $key)->first();
                 if ($existing) {
@@ -44,12 +45,11 @@ final class ImportBookingSnapshot
 
                     continue;
                 }
-                $month = sprintf('%04d-%02d-01', $year, $r['month']);
                 $issues = $r['issues'];
                 if (filled($r['product']) && $r['product'] !== 'Chưa rõ' && ! Product::resolve($r['product'])) {
                     $issues[] = 'Sản phẩm "'.$r['product'].'" chưa có trong danh mục: thêm tên này vào Sản phẩm rồi nhập lại';
                 }
-                if ($r['published_at'] && (int) substr($r['published_at'], 0, 4) !== $year) {
+                if ($r['published_at'] && (int) substr($r['published_at'], 0, 4) !== $rowYear) {
                     $issues[] = 'Năm đăng trong ô nguồn khác năm hợp tác đã xác nhận';
                 }
                 if ($r['url'] && ! preg_match('~/video/\d+~', $r['url'])) {
