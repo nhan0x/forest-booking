@@ -43,7 +43,7 @@ class BulkVideoLinksTest extends TestCase
         $existing = Video::firstOrFail();
 
         $result = app(BulkAddVideos::class)->handle([
-            'booking_id' => $booking->id, 'product' => 'Xịt', 'published_at' => '2026-11-13',
+            'booking_id' => $booking->id, 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-11-13',
             'links' => "Clip 1: https://vt.tiktok.com/ZSgood1/\nhttps://www.tiktok.com/@abc/video/7222222222222222222?lang=vi\nhttps://www.tiktok.com/@abc/video/7222222222222222222\n{$existing->url}\nhttps://vt.tiktok.com/ZSdead/",
         ]);
 
@@ -62,7 +62,7 @@ class BulkVideoLinksTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $booking = $this->booking($staff);
         Livewire::test(ManageVideos::class)->callAction('bulkAdd', [
-            'booking_id' => $booking->id, 'product' => 'Dầu ủ', 'published_at' => '2026-11-13',
+            'booking_id' => $booking->id, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13',
             'links' => 'https://www.tiktok.com/@abc/video/7333333333333333333',
         ])->assertHasNoActionErrors()->assertNotified();
         $this->assertDatabaseHas('videos', ['video_key' => '7333333333333333333', 'booking_id' => $booking->id]);
@@ -71,10 +71,10 @@ class BulkVideoLinksTest extends TestCase
     public function test_command_resolves_imported_short_links_and_flags_hidden_duplicates(): void
     {
         $booking = Booking::firstOrFail();
-        $original = Video::create(['booking_id' => $booking->id, 'video_key' => '7111111111111111111', 'url' => 'https://www.tiktok.com/@a/video/7111111111111111111', 'product' => 'Xịt']);
-        $short = Video::create(['booking_id' => $booking->id, 'video_key' => 'SHORT-abc', 'url' => 'https://vt.tiktok.com/ZSgood1/', 'product' => 'Xịt']);
+        $original = Video::create(['booking_id' => $booking->id, 'video_key' => '7111111111111111111', 'url' => 'https://www.tiktok.com/@a/video/7111111111111111111', 'product_id' => $this->productId('Xịt')]);
+        $short = Video::create(['booking_id' => $booking->id, 'video_key' => 'SHORT-abc', 'url' => 'https://vt.tiktok.com/ZSgood1/', 'product_id' => $this->productId('Xịt')]);
         Http::fake(['vt.tiktok.com/ZSnew*' => Http::response('', 302, ['Location' => 'https://www.tiktok.com/@koc/video/7444444444444444444'])]);
-        $fresh = Video::create(['booking_id' => $booking->id, 'video_key' => 'SHORT-def', 'url' => 'https://vt.tiktok.com/ZSnew/', 'product' => 'Xịt']);
+        $fresh = Video::create(['booking_id' => $booking->id, 'video_key' => 'SHORT-def', 'url' => 'https://vt.tiktok.com/ZSnew/', 'product_id' => $this->productId('Xịt')]);
         $row = BookingSourceRow::create(['source_key' => 'k1', 'sheet' => 'KOC T11 CỦA NGÂN', 'source_row' => 5, 'cooperation_month' => '2026-11-01', 'owner_id' => $booking->owner_id, 'booking_id' => $booking->id, 'video_id' => $short->id, 'payload' => [], 'issues' => [], 'snapshot_hash' => 'x', 'resolved_at' => now()]);
 
         $this->artisan('videos:resolve-short-links')->assertSuccessful();

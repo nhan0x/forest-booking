@@ -39,7 +39,7 @@ class BookingStageAndConflictTest extends TestCase
     private function input(Creator $creator, User $owner, array $overrides = []): array
     {
         return ['creator_id' => $creator->id, 'owner_id' => $owner->id, 'cooperation_month' => '2026-12-01', 'fee' => 300000, 'fee_type' => 'batch',
-            'promised_clips' => 2, 'sample_products' => ['Dầu ủ'], 'sample_status' => 'pending', 'status' => 'active', ...$overrides];
+            'promised_clips' => 2, 'sample_products' => [$this->productId('Dầu ủ')], 'sample_status' => 'pending', 'status' => 'active', ...$overrides];
     }
 
     public function test_stage_moves_from_sample_to_done_on_its_own_and_deadline_defaults_to_seven_days(): void
@@ -54,7 +54,7 @@ class BookingStageAndConflictTest extends TestCase
         $this->assertSame('2026-12-09', $booking->fresh()->air_deadline->toDateString());
 
         foreach (['7900000000000000001', '7900000000000000002'] as $i => $id) {
-            app(SaveVideo::class)->handle(['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@stage.koc/video/'.$id, 'product' => 'Xịt', 'published_at' => '2026-12-05']);
+            app(SaveVideo::class)->handle(['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@stage.koc/video/'.$id, 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-12-05']);
             $this->assertSame($i === 0 ? BookingStage::Airing : BookingStage::Aired, $booking->fresh()->stage);
         }
 

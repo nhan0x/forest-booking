@@ -4,6 +4,7 @@ namespace App\Modules\Booking\Application;
 
 use App\Models\User;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
 
@@ -45,6 +46,9 @@ final class ImportBookingSnapshot
                 }
                 $month = sprintf('%04d-%02d-01', $year, $r['month']);
                 $issues = $r['issues'];
+                if (filled($r['product']) && $r['product'] !== 'Chưa rõ' && ! Product::resolve($r['product'])) {
+                    $issues[] = 'Sản phẩm "'.$r['product'].'" chưa có trong danh mục: thêm tên này vào Sản phẩm rồi nhập lại';
+                }
                 if ($r['published_at'] && (int) substr($r['published_at'], 0, 4) !== $year) {
                     $issues[] = 'Năm đăng trong ô nguồn khác năm hợp tác đã xác nhận';
                 }
@@ -73,7 +77,7 @@ final class ImportBookingSnapshot
                         $bookingId = DB::table('bookings')->insertGetId([
                             'code' => $code, 'creator_id' => $creatorId, 'owner_id' => $owner, 'cooperation_month' => $month,
                             'fee' => $r['fee'], 'fee_type' => $r['fee_type'], 'promised_clips' => null,
-                            'sample_products' => json_encode($r['product'] === 'Chưa rõ' ? [] : [$r['product']], JSON_UNESCAPED_UNICODE),
+                            'sample_products' => json_encode(array_values(array_filter([Product::resolve($r['product'])]))),
                             'sample_status' => $r['status'] === 'ĐÃ GỬI SP' ? 'sent' : 'unknown',
                             'status' => 'active', 'source_payment' => $r['source_payment'] ?: null,
                             'notes' => 'Nguồn Google Sheets: '.$r['sheet'].' · nhóm dòng '.$r['anchor'].' · phí gốc: '.$r['source_fee'].'. Xem Đối chiếu dữ liệu nhập để tra toàn bộ ô nguồn.',
@@ -144,7 +148,7 @@ final class ImportBookingSnapshot
         $stats['videos_created']++;
 
         return DB::table('videos')->insertGetId([
-            'booking_id' => $bookingId, 'video_key' => $videoKey, 'url' => $r['url'], 'product' => $r['product'],
+            'booking_id' => $bookingId, 'video_key' => $videoKey, 'url' => $r['url'], 'product_id' => Product::resolve($r['product']), 'source_product' => $r['product'],
             'published_at' => $r['published_at'], 'ads_code' => $r['ads_code'] ?: null,
             'clip_fee' => $r['fee_type'] === 'clip' ? $r['fee'] : null,
             'created_at' => now(), 'updated_at' => now(),

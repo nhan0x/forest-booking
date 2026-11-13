@@ -18,7 +18,7 @@ final class SaveVideo
         $video ? Gate::authorize('update', $video) : Gate::authorize('create', Video::class);
         $data = Validator::make($data, [
             'booking_id' => ['required', 'integer', 'exists:bookings,id'], 'url' => ['required', 'url:https', 'max:2000'],
-            'product' => ['required', 'in:Dầu ủ,Xịt,Cặp gội xả,Combo ủ xịt'], 'published_at' => ['required', 'date'],
+            'product_id' => ['required', 'integer', 'exists:products,id'], 'published_at' => ['required', 'date'],
             'ads_code' => ['nullable', 'string', 'max:2000'], 'clip_fee' => ['nullable', 'integer', 'min:0'],
         ])->validate();
         $url = trim($data['url']);

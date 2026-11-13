@@ -3,6 +3,7 @@
 namespace App\Modules\Content\Infrastructure\Persistence;
 
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -19,6 +20,11 @@ class Video extends Model
     protected function casts(): array
     {
         return ['published_at' => 'date', 'clip_fee' => 'integer'];
+    }
+
+    public function product(): BelongsTo
+    {
+        return $this->belongsTo(Product::class);
     }
 
     public function booking(): BelongsTo

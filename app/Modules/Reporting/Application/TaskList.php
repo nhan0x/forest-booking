@@ -48,10 +48,10 @@ final class TaskList
         ];
         $ads = Video::whereHas('booking', fn ($q) => $q->visibleTo($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner)))
             ->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', ''))->whereDate('published_at', '>=', today()->subDays(self::RECENT_DAYS))
-            ->with(['booking.creator', 'booking.owner'])->orderByDesc('published_at');
+            ->with(['booking.creator', 'booking.owner', 'product'])->orderByDesc('published_at');
         $groups[] = ['key' => 'missing_ads', 'title' => 'Xin mã ads', 'hint' => 'Video đăng trong '.self::RECENT_DAYS.' ngày còn thiếu mã', 'tone' => 'blue', 'icon' => '⌘',
             'total' => (clone $ads)->count(),
-            'items' => $ads->limit(self::SHOWN_PER_GROUP)->get()->map(fn (Video $v) => ['code' => $v->booking->code, 'koc' => '@'.$v->booking->creator->tiktok_id, 'owner' => $v->booking->owner->name, 'detail' => 'Đăng '.$v->published_at->format('d/m').' · '.$v->product])];
+            'items' => $ads->limit(self::SHOWN_PER_GROUP)->get()->map(fn (Video $v) => ['code' => $v->booking->code, 'koc' => '@'.$v->booking->creator->tiktok_id, 'owner' => $v->booking->owner->name, 'detail' => 'Đăng '.$v->published_at->format('d/m').' · '.($v->product?->name ?? 'chưa rõ sản phẩm')])];
 
         return [
             'groups' => $groups,

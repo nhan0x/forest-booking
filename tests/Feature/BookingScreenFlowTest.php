@@ -35,7 +35,7 @@ class BookingScreenFlowTest extends TestCase
         $creator = Creator::where('tiktok_id', 'new.koc_01')->firstOrFail();
         $this->assertSame($this->staff->id, $creator->created_by);
 
-        $page->fillForm(['creator_id' => $creator->id, 'cooperation_month' => '2026-12', 'fee' => '300.000', 'fee_type' => 'batch', 'promised_clips' => 2, 'sample_products' => ['Xịt'], 'sample_status' => 'pending'])
+        $page->fillForm(['creator_id' => $creator->id, 'cooperation_month' => '2026-12', 'fee' => '300.000', 'fee_type' => 'batch', 'promised_clips' => 2, 'sample_products' => [$this->productId('Xịt')], 'sample_status' => 'pending'])
             ->callMountedAction()->assertHasNoActionErrors();
         $booking = Booking::where('creator_id', $creator->id)->firstOrFail();
         $this->assertSame('2026-12-01', $booking->cooperation_month->toDateString());
@@ -49,7 +49,7 @@ class BookingScreenFlowTest extends TestCase
         $booking = Booking::where('owner_id', $this->staff->id)->where('status', 'active')->firstOrFail();
         $before = $booking->videos()->count();
         Livewire::test(ManageBookings::class)
-            ->callTableAction('addVideos', $booking, ['links' => "https://www.tiktok.com/@a/video/7811111111111111111\nhttps://www.tiktok.com/@a/video/7811111111111111112", 'product' => 'Xịt', 'published_at' => today()->toDateString()])
+            ->callTableAction('addVideos', $booking, ['links' => "https://www.tiktok.com/@a/video/7811111111111111111\nhttps://www.tiktok.com/@a/video/7811111111111111112", 'product_id' => $this->productId('Xịt'), 'published_at' => today()->toDateString()])
             ->assertHasNoTableActionErrors()->assertNotified();
         $this->assertSame($before + 2, $booking->videos()->count());
 

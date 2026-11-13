@@ -3,6 +3,7 @@
 namespace App\Modules\Content\Presentation\Filament\Resources;
 
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Shared\Concerns\ReportsActionErrors;
@@ -44,7 +45,7 @@ class VideoResource extends Resource
         return $schema->components([
             Select::make('booking_id')->label('Đợt hợp tác')->options(fn () => Booking::visibleTo(auth()->user())->with('creator')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))->searchable()->required()->disabledOn('edit')->dehydrated(),
             TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)->helperText('Dán link đầy đủ hoặc link rút gọn vt.tiktok.com; hệ thống tự lấy ID để kiểm tra trùng.'),
-            Select::make('product')->label('Sản phẩm gắn link')->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt'])->required(),
+            Select::make('product_id')->label('Sản phẩm gắn link')->options(fn (?Video $record) => Product::options([$record?->product_id]))->required(),
             DatePicker::make('published_at')->label('Ngày đăng thực tế')->default(today())->required()->helperText('Clip bù vẫn tính sản lượng theo ngày này.'),
             Textarea::make('ads_code')->label('Mã ads')->maxLength(2000),
             MoneyInput::make('clip_fee')->label('Phí clip')->helperText('Chỉ dùng khi đợt tính phí mỗi clip; trống sẽ lấy đơn giá đợt.'),
@@ -57,13 +58,13 @@ class VideoResource extends Resource
             TextColumn::make('booking.creator.name')->label('KOC')->searchable()->description(fn (Video $r) => '@'.$r->booking->creator->tiktok_id),
             TextColumn::make('booking.code')->label('Đợt hợp tác')->searchable(),
             TextColumn::make('booking.owner.name')->label('Phụ trách'),
-            TextColumn::make('product')->label('Sản phẩm')->badge()->color('info'),
+            TextColumn::make('product.name')->label('Sản phẩm')->badge()->color('info')->description(fn (Video $r) => $r->product?->brand)->placeholder('Chưa rõ'),
             TextColumn::make('published_at')->label('Ngày đăng')->date('d/m/Y')->placeholder('Chưa rõ ngày')->sortable(),
             TextColumn::make('url')->label('Link video')->formatStateUsing(fn () => 'Mở video ↗')->url(fn (Video $r) => $r->url)->openUrlInNewTab()->color('primary'),
             TextColumn::make('ads_code')->label('Mã ads')->limit(22)->copyable()->placeholder('Cần xin mã'),
             TextColumn::make('clip_fee')->label('Phí clip')->money('VND')->placeholder('Phí cả đợt'),
         ])->filters([
-            SelectFilter::make('product')->label('Sản phẩm')->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt']),
+            SelectFilter::make('product_id')->label('Sản phẩm')->options(fn () => Product::options()),
             Filter::make('period')->label('Ngày đăng')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '<=', $v))),
             Filter::make('missing_date')->label('Thiếu ngày đăng')->query(fn (Builder $query) => $query->whereNull('published_at')),
             Filter::make('missing_ads')->label('Thiếu mã ads')->query(fn (Builder $query) => $query->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', ''))),
@@ -72,7 +73,7 @@ class VideoResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->whereHas('booking', fn ($q) => $q->visibleTo(auth()->user()))->with(['booking.creator', 'booking.owner']);
+        return parent::getEloquentQuery()->whereHas('booking', fn ($q) => $q->visibleTo(auth()->user()))->with(['booking.creator', 'booking.owner', 'product']);
     }
 
     public static function getPages(): array

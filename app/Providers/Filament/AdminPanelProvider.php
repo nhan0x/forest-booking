@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingSourceRowResource;
+use App\Modules\Catalog\Presentation\Filament\Resources\ProductResource;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
 use App\Modules\Creators\Presentation\Filament\Resources\CreatorResource;
 use App\Modules\Identity\Presentation\Filament\Resources\UserResource;
@@ -64,6 +65,7 @@ class AdminPanelProvider extends PanelProvider
                 PaymentRequestResource::class,
                 PaymentResource::class,
                 CreatorResource::class,
+                ProductResource::class,
                 UserResource::class,
                 VideoMetricResource::class,
                 AuditLogResource::class,

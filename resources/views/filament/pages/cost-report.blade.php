@@ -20,7 +20,7 @@
  @if(!$report['gmvPeriods'])
  <div class="forest-attention-note" role="status">Chưa có dữ liệu GMV. Vào "Doanh thu video" để tải file xuất từ Seller Center.</div>
  @else
- <div class="forest-attention-note">GMV gồm các kỳ đã nhập: {{ $report['gmvPeriods'] }}.@if($groupBy==='product') Phí theo sản phẩm là ước tính: phí mỗi đợt chia đều cho số clip.@endif</div>
+ <div class="forest-attention-note">GMV gồm các kỳ đã nhập: {{ $report['gmvPeriods'] }}.@if(in_array($groupBy, ['product','brand'])) Phí theo sản phẩm là ước tính: phí mỗi đợt chia đều cho số clip.@endif</div>
  @endif
  <section class="forest-card forest-team">
   <div class="forest-table-scroll"><table><thead><tr><th>{{ $groups[$groupBy] }}</th><th>Đợt</th><th>Clip</th><th>Phí</th><th>Chưa rõ phí</th><th>Đã trả</th><th>Còn nợ</th><th>GMV</th><th>Số món</th><th>ROAS</th><th>Phí / món</th></tr></thead><tbody>

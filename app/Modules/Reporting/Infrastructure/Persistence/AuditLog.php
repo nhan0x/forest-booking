@@ -3,6 +3,7 @@
 namespace App\Modules\Reporting\Infrastructure\Persistence;
 
 use App\Models\User;
+use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -16,6 +17,7 @@ class AuditLog extends Model
         'App\Modules\Payments\Infrastructure\Persistence\Payment' => 'Thanh toán',
         'App\Modules\Creators\Infrastructure\Persistence\Creator' => 'KOC',
         'App\Modules\Payments\Infrastructure\Persistence\PaymentRequest' => 'Đề xuất chi',
+        'App\Modules\Catalog\Infrastructure\Persistence\Product' => 'Sản phẩm',
         'import' => 'Nhập dữ liệu',
     ];
 
@@ -29,8 +31,8 @@ class AuditLog extends Model
         'sent_at' => 'Ngày gửi mẫu', 'status' => 'Trạng thái', 'notes' => 'Ghi chú', 'url' => 'Link', 'product' => 'Sản phẩm',
         'published_at' => 'Ngày đăng', 'ads_code' => 'Mã ads', 'clip_fee' => 'Phí clip', 'amount' => 'Số tiền', 'paid_at' => 'Ngày trả',
         'reference' => 'Mã giao dịch', 'name' => 'Tên', 'tiktok_id' => 'ID TikTok', 'contact' => 'Liên hệ', 'booking_id' => 'Đợt',
-        'payee' => 'Nhận tiền', 'decision_note' => 'Lý do', 'kind' => 'Loại', 'air_deadline' => 'Hạn air', 'awaiting_demo' => 'Đang làm demo',
-        'rating' => 'Đánh giá', 'rating_note' => 'Lý do đánh giá', 'source_payment' => 'Thanh toán (Sheet)',
+        'product_id' => 'Sản phẩm', 'source_product' => 'Sản phẩm (Sheet)', 'payee' => 'Nhận tiền', 'decision_note' => 'Lý do', 'kind' => 'Loại', 'air_deadline' => 'Hạn air', 'awaiting_demo' => 'Đang làm demo',
+        'rating' => 'Đánh giá', 'brand' => 'Thương hiệu', 'sku' => 'SKU', 'sample_cost' => 'Giá vốn mẫu', 'aliases' => 'Tên cũ trong Sheet', 'is_active' => 'Đang book', 'rating_note' => 'Lý do đánh giá', 'source_payment' => 'Thanh toán (Sheet)',
     ];
 
     /** @var array<string, array<string, string>> */
@@ -45,7 +47,7 @@ class AuditLog extends Model
 
     private const DATE_FIELDS = ['sent_at', 'paid_at', 'published_at', 'air_deadline', 'cooperation_month'];
 
-    private const MONEY_FIELDS = ['fee', 'clip_fee', 'amount'];
+    private const MONEY_FIELDS = ['fee', 'clip_fee', 'amount', 'sample_cost'];
 
     private const HIDDEN_FIELDS = ['id', 'created_at', 'updated_at', 'video_key', 'code', 'created_by', 'recorded_by', 'requested_by', 'decided_by', 'decided_at', 'payment_request_id', 'stage', 'resolved_by'];
 
@@ -109,6 +111,14 @@ class AuditLog extends Model
     {
         if ($value === null || $value === '') {
             return '(trống)';
+        }
+        if ($field === 'product_id' && is_numeric($value)) {
+            return Product::find($value)?->label ?? '#'.$value;
+        }
+        if ($field === 'sample_products') {
+            $ids = is_array($value) ? $value : (json_decode((string) $value, true) ?: []);
+
+            return Product::whereIn('id', array_filter($ids, 'is_numeric'))->get()->map->label->implode(', ') ?: '(trống)';
         }
         if (isset(self::VALUE_LABELS[$field][(string) $value])) {
             return self::VALUE_LABELS[$field][(string) $value];

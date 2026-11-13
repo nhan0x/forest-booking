@@ -4,6 +4,7 @@ namespace App\Modules\Reporting\Application;
 
 use App\Models\User;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Reporting\Infrastructure\Persistence\MetricImport;
 use App\Modules\Reporting\Infrastructure\Persistence\VideoMetric;
@@ -17,7 +18,7 @@ use Illuminate\Support\Collection;
 final class CostReport
 {
     /** @var array<string, string> */
-    public const GROUPS = ['koc' => 'KOC', 'owner' => 'Nhân viên', 'month' => 'Tháng hợp tác', 'product' => 'Sản phẩm'];
+    public const GROUPS = ['koc' => 'KOC', 'owner' => 'Nhân viên', 'month' => 'Tháng hợp tác', 'brand' => 'Thương hiệu', 'product' => 'Sản phẩm'];
 
     /**
      * @return array{rows: Collection<int, array<string, mixed>>, total: array<string, mixed>, gmvPeriods: string}
@@ -28,11 +29,11 @@ final class CostReport
         $to = CarbonImmutable::createFromFormat('!Y-m', $toMonth)->endOfMonth();
         $bookings = Booking::visibleTo($viewer)->where('status', 'active')->when($owner, fn ($q) => $q->where('owner_id', $owner))
             ->whereBetween('cooperation_month', [$from->toDateString(), $to->toDateString()])
-            ->with(['creator', 'owner', 'videos', 'payments'])->get();
+            ->with(['creator', 'owner', 'videos.product', 'payments'])->get();
         $videoIds = $bookings->flatMap(fn (Booking $b) => $b->videos->pluck('id'));
         $metrics = VideoMetric::whereIn('video_id', $videoIds)->selectRaw('video_id, SUM(gmv) gmv, SUM(items_sold) items')->groupBy('video_id')->get()->keyBy('video_id');
 
-        $lines = $groupBy === 'product' ? $this->productLines($bookings, $metrics) : $bookings->map(fn (Booking $b) => [
+        $lines = in_array($groupBy, ['product', 'brand'], true) ? $this->productLines($bookings, $metrics, $groupBy) : $bookings->map(fn (Booking $b) => [
             'key' => match ($groupBy) {
                 'owner' => $b->owner->name, 'month' => $b->cooperation_month->format('Y-m'), default => '@'.$b->creator->tiktok_id
             },
@@ -55,15 +56,17 @@ final class CostReport
      * @param  Collection<int, VideoMetric>  $metrics
      * @return Collection<int, array<string, mixed>>
      */
-    private function productLines(Collection $bookings, Collection $metrics): Collection
+    private function productLines(Collection $bookings, Collection $metrics, string $groupBy): Collection
     {
-        return $bookings->flatMap(function (Booking $b) use ($metrics) {
+        return $bookings->flatMap(function (Booking $b) use ($metrics, $groupBy) {
             if ($b->videos->isEmpty()) {
                 return [['key' => 'Chưa có clip', 'label' => 'Chưa có clip', 'booking' => $b->id, 'clips' => 0, 'cost' => $b->due, 'paid' => $b->paid, 'balance' => $b->balance, 'gmv' => 0, 'items' => 0]];
             }
             $share = fn (?int $amount) => $amount === null ? null : (int) round($amount / $b->videos->count());
 
-            return $b->videos->map(fn (Video $v) => ['key' => $v->product, 'label' => $v->product, 'booking' => $b->id, 'clips' => 1,
+            $label = fn (Video $v) => $groupBy === 'brand' ? ($v->product?->brand ?? 'Chưa rõ thương hiệu') : ($v->product?->label ?? Product::UNKNOWN);
+
+            return $b->videos->map(fn (Video $v) => ['key' => $label($v), 'label' => $label($v), 'booking' => $b->id, 'clips' => 1,
                 'cost' => $share($b->due), 'paid' => $share($b->paid), 'balance' => $share($b->balance),
                 'gmv' => (int) ($metrics[$v->id]->gmv ?? 0), 'items' => (int) ($metrics[$v->id]->items ?? 0)]);
         });

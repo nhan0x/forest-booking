@@ -74,7 +74,7 @@ class AccessControlTest extends TestCase
         $sample = Booking::firstOrFail();
         Livewire::test(ManageBookings::class)->callAction('create', [
             'creator_id' => $sample->creator_id, 'owner_id' => $sample->owner_id, 'cooperation_month' => '2026-12-01',
-            'fee' => 0, 'fee_type' => 'batch', 'promised_clips' => 2, 'sample_products' => ['Dầu ủ'], 'sample_status' => 'pending', 'status' => 'active',
+            'fee' => 0, 'fee_type' => 'batch', 'promised_clips' => 2, 'sample_products' => [$this->productId('Dầu ủ')], 'sample_status' => 'pending', 'status' => 'active',
         ])->assertHasNoActionErrors();
         $this->assertTrue(Booking::where('creator_id', $sample->creator_id)->whereDate('cooperation_month', '2026-12-01')->where('fee', 0)->exists());
     }

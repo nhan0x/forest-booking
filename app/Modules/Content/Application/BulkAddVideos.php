@@ -13,7 +13,7 @@ final class BulkAddVideos
     public function __construct(private SaveVideo $saveVideo) {}
 
     /**
-     * @param  array{booking_id: int|string, product: string, published_at: string, ads_code?: ?string, links: string}  $data
+     * @param  array{booking_id: int|string, product_id: int|string, published_at: string, ads_code?: ?string, links: string}  $data
      * @return array{added: list<string>, failed: list<array{link: string, reason: string}>}
      */
     public function handle(array $data): array
@@ -22,7 +22,7 @@ final class BulkAddVideos
         foreach (self::extractLinks($data['links']) as $link) {
             try {
                 $video = $this->saveVideo->handle([
-                    'booking_id' => $data['booking_id'], 'url' => $link, 'product' => $data['product'],
+                    'booking_id' => $data['booking_id'], 'url' => $link, 'product_id' => $data['product_id'],
                     'published_at' => $data['published_at'], 'ads_code' => $data['ads_code'] ?? null,
                 ]);
                 $result['added'][] = $video->url;

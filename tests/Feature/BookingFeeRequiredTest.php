@@ -27,7 +27,7 @@ class BookingFeeRequiredTest extends TestCase
     {
         return [
             'creator_id' => $sample->creator_id, 'owner_id' => $sample->owner_id, 'cooperation_month' => '2026-12-01',
-            'promised_clips' => 2, 'sample_products' => ['Dầu ủ'], 'sample_status' => 'pending', 'status' => 'active', ...$overrides,
+            'promised_clips' => 2, 'sample_products' => [$this->productId('Dầu ủ')], 'sample_status' => 'pending', 'status' => 'active', ...$overrides,
         ];
     }
 

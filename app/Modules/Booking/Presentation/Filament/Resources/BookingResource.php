@@ -7,6 +7,7 @@ use App\Modules\Booking\Application\FindBookingConflicts;
 use App\Modules\Booking\Application\SaveBooking;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Modules\Content\Application\BulkAddVideos;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use App\Shared\Concerns\ReportsActionErrors;
@@ -55,8 +56,6 @@ class BookingResource extends Resource
 
     public static function form(Schema $schema): Schema
     {
-        $products = ['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt'];
-
         return $schema->components([
             Section::make('Thông tin chính')->schema([
                 Select::make('creator_id')->label('KOC')->required()->live()->searchable()
@@ -82,7 +81,7 @@ class BookingResource extends Resource
                 MoneyInput::make('fee')->label('Phí đã thỏa thuận')->required(fn (?Booking $record) => $record === null || $record->fee !== null)->helperText('Nhập 0 nếu freecast.'),
                 Select::make('fee_type')->label('Phí tính theo')->options(['batch' => 'Cả đợt', 'clip' => 'Mỗi clip'])->required(),
                 TextInput::make('promised_clips')->label('Số clip đã hẹn')->integer()->minValue(1)->required(),
-                Select::make('sample_products')->label('Sản phẩm gửi mẫu')->multiple()->options($products)->required(),
+                Select::make('sample_products')->label('Sản phẩm gửi mẫu')->multiple()->options(fn (?Booking $record) => Product::options($record?->sample_products ?? []))->required(),
                 Select::make('sample_status')->label('Gửi mẫu')->options(['pending' => 'Chưa gửi', 'sent' => 'Đã gửi'])->default('pending')->required()->live(),
                 DatePicker::make('sent_at')->label('Ngày gửi mẫu')->default(today())->visible(fn (Get $get) => $get('sample_status') === 'sent'),
                 DatePicker::make('air_deadline')->label('Hạn air clip')->visible(fn (Get $get) => $get('sample_status') === 'sent')->helperText('Để trống: tự đặt '.BookingStage::DEFAULT_AIR_DAYS.' ngày sau ngày gửi mẫu.'),
@@ -127,7 +126,7 @@ class BookingResource extends Resource
                     ->modalDescription('Dán một hoặc nhiều link, mỗi link một dòng. Link rút gọn vt.tiktok.com tự được mở để lấy ID.')
                     ->schema([
                         Textarea::make('links')->label('Link video')->rows(4)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
-                        Select::make('product')->label('Sản phẩm gắn link')->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt'])->default(fn (Booking $record) => $record->sample_products[0] ?? null)->required(),
+                        Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => Product::options())->default(fn (Booking $record) => $record->sample_products[0] ?? null)->required(),
                         DatePicker::make('published_at')->label('Ngày đăng')->default(today())->maxDate(today())->required(),
                         TextInput::make('ads_code')->label('Mã ads (nếu có)'),
                     ])
@@ -140,7 +139,7 @@ class BookingResource extends Resource
                 ActionGroup::make([
                     ViewAction::make()->label('Chi tiết')->schema([
                         Section::make('Tổng quan đợt')->schema([TextEntry::make('code')->label('Mã đợt'), TextEntry::make('creator.tiktok_id')->label('ID TikTok'), TextEntry::make('progress')->label('Tiến độ'), TextEntry::make('due')->label('Phí ghi nhận')->money('VND')->placeholder('Chưa rõ'), TextEntry::make('paid')->label('Đã trả')->money('VND'), TextEntry::make('balance')->label('Còn thiếu')->money('VND')->placeholder('Chưa rõ')])->columns(3),
-                        RepeatableEntry::make('videos')->label('Các video của đợt')->schema([TextEntry::make('product')->label('Sản phẩm'), TextEntry::make('published_at')->label('Ngày đăng')->date('d/m/Y'), TextEntry::make('url')->label('Link')->url(fn ($record) => $record->url)->openUrlInNewTab()->limit(45), TextEntry::make('ads_code')->label('Mã ads')->placeholder('Cần xin mã')])->columns(2),
+                        RepeatableEntry::make('videos')->label('Các video của đợt')->schema([TextEntry::make('product.label')->label('Sản phẩm')->placeholder('Chưa rõ'), TextEntry::make('published_at')->label('Ngày đăng')->date('d/m/Y'), TextEntry::make('url')->label('Link')->url(fn ($record) => $record->url)->openUrlInNewTab()->limit(45), TextEntry::make('ads_code')->label('Mã ads')->placeholder('Cần xin mã')])->columns(2),
                         RepeatableEntry::make('payments')->label('Lịch sử thanh toán')->schema([TextEntry::make('paid_at')->label('Ngày trả')->date('d/m/Y'), TextEntry::make('amount')->label('Số tiền')->money('VND'), TextEntry::make('reference')->label('Mã giao dịch')])->columns(3),
                     ]),
                     EditAction::make()->label('Sửa')->using(fn (Booking $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data, $record))),

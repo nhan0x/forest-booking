@@ -3,6 +3,7 @@
 namespace App\Modules\Content\Presentation\Filament\Resources\VideoResource\Pages;
 
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Modules\Content\Application\BulkAddVideos;
 use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
@@ -30,7 +31,7 @@ class ManageVideos extends ManageRecords
                 ->modalDescription('Dán mỗi link một dòng. Link rút gọn vt.tiktok.com sẽ tự mở để lấy ID video; link trùng sẽ bị bỏ qua và báo lại.')
                 ->schema([
                     Select::make('booking_id')->label('Đợt hợp tác')->options(fn () => Booking::visibleTo(auth()->user())->where('status', 'active')->with('creator')->latest('id')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))->searchable()->required(),
-                    Select::make('product')->label('Sản phẩm gắn link')->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt'])->required(),
+                    Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => Product::options())->required(),
                     DatePicker::make('published_at')->label('Ngày đăng')->default(today())->required(),
                     Textarea::make('ads_code')->label('Mã ads (nếu dùng chung)')->rows(2),
                     Textarea::make('links')->label('Các link video')->rows(8)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
