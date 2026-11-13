@@ -79,12 +79,17 @@ class AccessControlTest extends TestCase
         $this->assertTrue(Booking::where('creator_id', $sample->creator_id)->whereDate('cooperation_month', '2026-12-01')->where('fee', 0)->exists());
     }
 
-    public function test_finance_can_record_payment_through_filament_modal(): void
+    public function test_finance_can_record_a_refund_but_not_a_direct_payout_through_filament_modal(): void
     {
         $this->actingAs(User::where('role', 'finance')->firstOrFail());
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        $sample = Booking::where('code', 'FH-2611-0001')->firstOrFail();
-        Livewire::test(ManagePayments::class)->callAction('create', ['booking_id' => $sample->id, 'amount' => 50000, 'paid_at' => '2026-11-13', 'reference' => 'TEST-PAYMENT'])->assertHasNoActionErrors();
-        $this->assertDatabaseHas('payments', ['reference' => 'TEST-PAYMENT', 'recorded_by' => auth()->id(), 'amount' => 50000]);
+        $paid = Booking::with('payments')->get()->first(fn (Booking $b) => $b->paid > 0);
+        $before = $paid->paid;
+        Livewire::test(ManagePayments::class)->callAction('create', ['kind' => 'refund', 'booking_id' => $paid->id, 'amount' => 10000, 'paid_at' => today()->toDateString(), 'reference' => 'TEST-REFUND'])->assertHasNoActionErrors();
+        $this->assertDatabaseHas('payments', ['reference' => 'TEST-REFUND', 'recorded_by' => auth()->id(), 'amount' => 10000, 'kind' => 'refund']);
+        $this->assertSame($before - 10000, $paid->fresh()->paid);
+
+        $this->expectExceptionMessage('Chọn khoản đề xuất đã được quản lý duyệt');
+        app(RecordPayment::class)->handle(['booking_id' => $paid->id, 'amount' => 1000, 'paid_at' => today()->toDateString()]);
     }
 }

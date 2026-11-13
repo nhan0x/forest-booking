@@ -22,6 +22,11 @@ class Payment extends Model
         return ['paid_at' => 'date', 'amount' => 'integer'];
     }
 
+    public function request(): BelongsTo
+    {
+        return $this->belongsTo(PaymentRequest::class, 'payment_request_id');
+    }
+
     public function booking(): BelongsTo
     {
         return $this->belongsTo(Booking::class);

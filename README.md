@@ -20,7 +20,10 @@ Dữ liệu giả lập nằm trong `database/seeders/data/mock-booking.json`. K
 
 - Hợp tác: tạo mã cố định, chọn KOC, người phụ trách, tháng, số clip, phí cả đợt/mỗi clip, mẫu gửi và ngày gửi tự lưu. Đợt mới bắt buộc nhập phí (0 = freecast) và chọn cách tính phí; đợt nhập từ Sheet còn thiếu phí vẫn sửa được các trường khác.
 - Video: chọn đợt, ngày đăng thực tế, sản phẩm, mã ads; kiểm tra trùng theo ID video. Link rút gọn vt.tiktok.com được tự mở để lấy ID (chỉ gọi tới tên miền tiktok.com). Nút "Dán nhiều link" thêm nhiều video vào một đợt, bỏ qua link trùng và báo lại từng link lỗi.
-- Thanh toán: ghi từng khoản thực trả, ngày và mã giao dịch; tính dư nợ, chặn nhập vượt. Chỉ quản lý/kế toán được ghi nhận; chưa có nghiệp vụ điều chỉnh/hoàn tiền.
+- Đề xuất chi: nhân viên đề xuất (tự điền thông tin nhận tiền từ Sheet) → quản lý duyệt/từ chối có lý do → kế toán ghi "Đã chuyển" với mã giao dịch. Khoản đang chờ được trừ vào số có thể đề xuất nên không đề xuất trùng; số chuyển phải đúng số đã duyệt. Xuất Excel danh sách chuyển khoản đã duyệt.
+- Thanh toán: sổ các khoản đã chuyển; ghi KOC hoàn tiền (trừ vào đã trả). Chi trực tiếp không qua đề xuất chỉ quản lý làm được.
+- Doanh thu video: tải file .xlsx/.csv xuất từ Seller Center (cột link video + GMV + số món), chọn kỳ dữ liệu; khớp clip đã book theo ID video, giữ cả video ra đơn chưa có trong booking. Kỳ chồng nhau bị chặn để GMV không cộng hai lần.
+- Chi phí & hiệu quả: phí, đã trả, còn nợ, GMV, số món, ROAS, phí/món theo KOC, nhân viên, tháng hoặc sản phẩm (sản phẩm: phí chia đều theo clip, là ước tính). Xuất Excel.
 - Tổng quan: lọc tháng và nhân viên; đếm KOC duy nhất, clip theo tháng đăng; đợt và dư nợ theo nhóm tháng hợp tác. Các khoản chưa rõ phí được tách khỏi tổng tiền.
 - Bước tiến độ tự tính cho mỗi đợt: chưa gửi mẫu → đã gửi mẫu → demo → đang air → đủ clip, chờ thanh toán → hoàn tất (đợt nhập từ Sheet chưa rõ thì ghi "Chưa rõ"). Hạn air mặc định 7 ngày sau ngày gửi mẫu, sửa được; quá hạn tô đỏ.
 - Việc cần làm hôm nay: quá hạn, sắp đến hạn, nhắc KOC sau 3 ngày, chưa đặt hạn, demo, chờ thanh toán, chưa rõ phí, xin mã ads. Tự biến mất khi dữ liệu được cập nhật.

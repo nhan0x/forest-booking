@@ -7,10 +7,13 @@ use App\Modules\Booking\Presentation\Filament\Resources\BookingSourceRowResource
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
 use App\Modules\Creators\Presentation\Filament\Resources\CreatorResource;
 use App\Modules\Identity\Presentation\Filament\Resources\UserResource;
+use App\Modules\Payments\Presentation\Filament\Resources\PaymentRequestResource;
 use App\Modules\Payments\Presentation\Filament\Resources\PaymentResource;
+use App\Modules\Reporting\Presentation\Filament\Pages\CostReportPage;
 use App\Modules\Reporting\Presentation\Filament\Pages\Overview;
 use App\Modules\Reporting\Presentation\Filament\Pages\Tasks;
 use App\Modules\Reporting\Presentation\Filament\Resources\AuditLogResource;
+use App\Modules\Reporting\Presentation\Filament\Resources\VideoMetricResource;
 use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
@@ -41,7 +44,7 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode(false)
             ->sidebarWidth('235px')
             ->homeUrl(fn () => Overview::getUrl())
-            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=4">'))
+            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=5">'))
             ->renderHook('panels::auth.login.form.after', fn () => view('filament.demo-notice'))
             ->colors([
                 'primary' => Color::Emerald,
@@ -50,15 +53,18 @@ class AdminPanelProvider extends PanelProvider
                 BookingResource::class,
                 BookingSourceRowResource::class,
                 VideoResource::class,
+                PaymentRequestResource::class,
                 PaymentResource::class,
                 CreatorResource::class,
                 UserResource::class,
+                VideoMetricResource::class,
                 AuditLogResource::class,
             ])
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 Overview::class,
                 Tasks::class,
+                CostReportPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([

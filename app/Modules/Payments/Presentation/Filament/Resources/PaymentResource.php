@@ -9,6 +9,7 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Table;
@@ -31,8 +32,13 @@ class PaymentResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('booking_id')->label('Đợt thanh toán')->options(fn () => Booking::with(['creator', 'videos', 'payments'])->get()->filter(fn ($b) => $b->balance > 0)->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · còn '.number_format($b->balance).'đ']))->searchable()->required(),
-            TextInput::make('amount')->label('Số tiền thực trả (VND)')->integer()->minValue(1)->required(),
+            Select::make('kind')->label('Loại')->options(fn () => auth()->user()->role === 'manager' ? ['refund' => 'KOC hoàn tiền', 'payment' => 'Chi trực tiếp (không qua đề xuất)'] : ['refund' => 'KOC hoàn tiền'])->default('refund')->required()->live()
+                ->helperText('Khoản chi thông thường: dùng màn hình Đề xuất chi để duyệt rồi ghi "Đã chuyển".'),
+            Select::make('booking_id')->label('Đợt')->searchable()->required()
+                ->options(fn (Get $get) => Booking::whereNotNull('fee')->with(['creator', 'videos', 'payments'])->get()
+                    ->filter(fn ($b) => $get('kind') === 'payment' ? $b->balance > 0 : $b->paid > 0)
+                    ->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.($get('kind') === 'payment' ? 'còn '.number_format((int) $b->balance, 0, ',', '.') : 'đã trả '.number_format($b->paid, 0, ',', '.')).'đ'])),
+            TextInput::make('amount')->label('Số tiền (VND)')->integer()->minValue(1)->required(),
             DatePicker::make('paid_at')->label('Ngày chuyển tiền')->default(today())->required()->maxDate(today()),
             TextInput::make('reference')->label('Mã giao dịch / chứng từ')->maxLength(255),
             Textarea::make('notes')->label('Ghi chú')->maxLength(2000)->columnSpanFull(),
@@ -45,7 +51,8 @@ class PaymentResource extends Resource
             TextColumn::make('booking.code')->label('Mã đợt')->searchable(),
             TextColumn::make('booking.creator.name')->label('KOC')->searchable(),
             TextColumn::make('booking.owner.name')->label('Phụ trách'),
-            TextColumn::make('amount')->label('Thực trả')->money('VND')->sortable(),
+            TextColumn::make('amount')->label('Số tiền')->money('VND')->sortable()->color(fn (Payment $r) => $r->kind === 'refund' ? 'danger' : null)
+                ->description(fn (Payment $r) => $r->kind === 'refund' ? 'KOC hoàn tiền' : ($r->payment_request_id ? 'Theo đề xuất #'.$r->payment_request_id : 'Chi trực tiếp')),
             TextColumn::make('paid_at')->label('Ngày trả')->date('d/m/Y')->sortable(),
             TextColumn::make('reference')->label('Mã giao dịch')->searchable(),
             TextColumn::make('recorder.name')->label('Người ghi nhận'),

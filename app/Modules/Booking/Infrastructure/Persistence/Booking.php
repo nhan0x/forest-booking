@@ -8,6 +8,7 @@ use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use App\Modules\Payments\Infrastructure\Persistence\Payment;
+use App\Modules\Payments\Infrastructure\Persistence\PaymentRequest;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -86,9 +87,17 @@ class Booking extends Model
         return BookingAmounts::due($this->fee, $this->fee_type, $this->videos->pluck('clip_fee')->all());
     }
 
+    public function paymentRequests(): HasMany
+    {
+        return $this->hasMany(PaymentRequest::class);
+    }
+
+    /**
+     * Money actually out: transfers minus refunds the KOC sent back.
+     */
     public function getPaidAttribute(): int
     {
-        return (int) $this->payments->sum('amount');
+        return (int) $this->payments->sum(fn (Payment $p) => $p->kind === 'refund' ? -$p->amount : $p->amount);
     }
 
     public function getBalanceAttribute(): ?int

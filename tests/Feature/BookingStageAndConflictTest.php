@@ -59,7 +59,7 @@ class BookingStageAndConflictTest extends TestCase
         }
 
         $this->flushSession();
-        $this->actingAs(User::where('role', 'finance')->firstOrFail());
+        $this->actingAs(User::where('role', 'manager')->firstOrFail());
         app(RecordPayment::class)->handle(['booking_id' => $booking->id, 'amount' => 300000, 'paid_at' => today()->toDateString(), 'reference' => 'CK-STAGE']);
         $this->assertSame(BookingStage::Done, $booking->fresh()->stage);
     }

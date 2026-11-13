@@ -14,6 +14,7 @@ class AuditLog extends Model
         'App\Modules\Content\Infrastructure\Persistence\Video' => 'Video',
         'App\Modules\Payments\Infrastructure\Persistence\Payment' => 'Thanh toán',
         'App\Modules\Creators\Infrastructure\Persistence\Creator' => 'KOC',
+        'App\Modules\Payments\Infrastructure\Persistence\PaymentRequest' => 'Đề xuất chi',
         'import' => 'Nhập dữ liệu',
     ];
 
