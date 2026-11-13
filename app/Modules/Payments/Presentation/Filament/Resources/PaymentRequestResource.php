@@ -9,6 +9,7 @@ use App\Modules\Payments\Application\RecordPayment;
 use App\Modules\Payments\Application\RequestPayment;
 use App\Modules\Payments\Infrastructure\Persistence\PaymentRequest;
 use App\Shared\Concerns\ReportsActionErrors;
+use App\Shared\Forms\MoneyInput;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\DatePicker;
@@ -39,6 +40,8 @@ class PaymentRequestResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Đề xuất chi';
 
+    protected static bool $hasTitleCaseModelLabel = false;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-check';
 
     protected static ?int $navigationSort = 1;
@@ -67,7 +70,7 @@ class PaymentRequestResource extends Resource
                     $set('amount', $booking ? RequestPayment::requestable($booking) : null);
                     $set('payee', $booking ? RequestPayment::suggestedPayee($booking) : null);
                 }),
-            TextInput::make('amount')->label('Số tiền đề xuất (VND)')->integer()->minValue(1)->required(),
+            MoneyInput::make('amount')->label('Số tiền đề xuất')->minValue(1)->required(),
             Textarea::make('payee')->label('Thông tin nhận tiền')->helperText('Tên, số tài khoản, ngân hàng. Tự điền từ Sheet nếu có.')->rows(3),
             Textarea::make('notes')->label('Ghi chú cho quản lý')->rows(2),
         ])->columns(1);
@@ -90,7 +93,7 @@ class PaymentRequestResource extends Resource
                 'manager' => 'pending', 'finance' => 'approved', default => null
             }),
             SelectFilter::make('owner')->label('Nhân viên')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))
-                ->query(fn (Builder $q, array $data) => $q->when($data['value'] ?? null, fn ($q, $v) => $q->whereHas('booking', fn ($b) => $b->where('owner_id', $v))))
+                ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $v) => $q->whereHas('booking', fn ($b) => $b->where('owner_id', $v))))
                 ->visible(fn () => auth()->user()->role !== 'staff'),
         ])->recordActions([
             Action::make('approve')->label('Duyệt')->icon('heroicon-o-check')->color('success')->requiresConfirmation()

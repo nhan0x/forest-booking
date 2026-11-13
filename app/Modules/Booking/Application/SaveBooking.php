@@ -19,6 +19,13 @@ final class SaveBooking
     public function handle(array $data, ?Booking $booking = null): Booking
     {
         $booking ? Gate::authorize('update', $booking) : Gate::authorize('create', Booking::class);
+        $data['status'] ??= $booking?->status ?? 'active';
+        if (auth()->user()->role === 'staff') {
+            $data['owner_id'] = $booking?->owner_id ?? auth()->id();
+        }
+        if (preg_match('/^\d{4}-\d{2}$/', (string) ($data['cooperation_month'] ?? ''))) {
+            $data['cooperation_month'] .= '-01';
+        }
         $data = Validator::make($data, [
             'creator_id' => ['required', 'integer', 'exists:creators,id'], 'owner_id' => ['required', 'integer', 'exists:users,id'],
             'cooperation_month' => ['required', 'date'], 'fee' => [$booking && $booking->fee === null ? 'nullable' : 'required', 'integer', 'min:0'], 'fee_type' => ['required', 'in:batch,clip'],

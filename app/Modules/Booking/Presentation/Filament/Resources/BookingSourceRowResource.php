@@ -26,7 +26,9 @@ class BookingSourceRowResource extends Resource
 
     protected static ?string $navigationLabel = 'Dòng cần xử lý';
 
-    protected static ?string $pluralModelLabel = 'Dòng nhập từ Sheet';
+    protected static ?string $pluralModelLabel = 'Dòng cần xử lý';
+
+    protected static bool $hasTitleCaseModelLabel = false;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-document-magnifying-glass';
 
@@ -58,11 +60,11 @@ class BookingSourceRowResource extends Resource
             TextColumn::make('resolved_at')->label('Xử lý')->formatStateUsing(fn ($state, BookingSourceRow $r) => 'Xong '.$state->format('d/m'))->description(fn (BookingSourceRow $r) => $r->resolver?->name)->placeholder('Chưa')->badge()->color(fn ($state) => $state ? 'success' : 'warning'),
         ])->filters([
             TernaryFilter::make('pending')->label('Trạng thái')->placeholder('Tất cả')->trueLabel('Cần xử lý')->falseLabel('Đã xử lý hoặc không có vấn đề')
-                ->queries(true: fn (Builder $q) => $q->needsReview(), false: fn (Builder $q) => $q->where(fn ($q) => $q->whereNotNull('resolved_at')->orWhere('issues', '[]')))->default(true),
+                ->queries(true: fn (Builder $query) => $query->needsReview(), false: fn (Builder $query) => $query->where(fn ($q) => $q->whereNotNull('resolved_at')->orWhere('issues', '[]')))->default(true),
             SelectFilter::make('issue')->label('Loại vấn đề')->options([
                 'Phí' => 'Phí chưa rõ', 'ngày đăng' => 'Thiếu/sai ngày đăng', 'Link rút gọn' => 'Link rút gọn', 'ID KOC' => 'Thiếu/sai ID KOC',
                 'Video đã tồn tại' => 'Video trùng', 'Sheet đã sửa' => 'Sheet đã sửa sau khi nhập',
-            ])->query(fn (Builder $q, array $data) => $q->when($data['value'] ?? null, fn ($q, $v) => $q->where('issues', 'like', '%'.$v.'%'))),
+            ])->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $v) => $q->where('issues', 'like', '%'.$v.'%'))),
             SelectFilter::make('sheet')->label('Tab / tháng')->options(fn () => BookingSourceRow::visibleTo(auth()->user())->distinct()->orderBy('sheet')->pluck('sheet', 'sheet')),
             SelectFilter::make('owner_id')->label('Nhân viên')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))->visible(fn () => auth()->user()->role !== 'staff'),
         ])->recordActions([

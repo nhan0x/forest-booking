@@ -24,6 +24,8 @@ class AuditLogResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Nhật ký thay đổi';
 
+    protected static bool $hasTitleCaseModelLabel = false;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-clock';
 
     protected static ?int $navigationSort = 2;
@@ -45,7 +47,7 @@ class AuditLogResource extends Resource
             SelectFilter::make('event')->label('Hành động')->options(AuditLog::EVENT_LABELS),
             SelectFilter::make('actor_id')->label('Người thực hiện')->options(fn () => User::pluck('name', 'id')),
             Filter::make('period')->label('Khoảng ngày')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])
-                ->query(fn (Builder $q, array $data) => $q->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('created_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('created_at', '<=', $v))),
+                ->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('created_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('created_at', '<=', $v))),
         ])->defaultSort('id', 'desc')->striped()->emptyStateHeading('Chưa có thay đổi nào');
     }
 

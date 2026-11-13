@@ -4,6 +4,7 @@ namespace App\Modules\Payments\Presentation\Filament\Resources;
 
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Payments\Infrastructure\Persistence\Payment;
+use App\Shared\Forms\MoneyInput;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -23,7 +24,9 @@ class PaymentResource extends Resource
 
     protected static ?string $modelLabel = 'thanh toán';
 
-    protected static ?string $pluralModelLabel = 'Thanh toán';
+    protected static ?string $pluralModelLabel = 'Sổ đã chuyển';
+
+    protected static bool $hasTitleCaseModelLabel = false;
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-banknotes';
 
@@ -40,7 +43,7 @@ class PaymentResource extends Resource
                 ->options(fn (Get $get) => Booking::whereNotNull('fee')->with(['creator', 'videos', 'payments'])->get()
                     ->filter(fn ($b) => $get('kind') === 'payment' ? $b->balance > 0 : $b->paid > 0)
                     ->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.($get('kind') === 'payment' ? 'còn '.number_format((int) $b->balance, 0, ',', '.') : 'đã trả '.number_format($b->paid, 0, ',', '.')).'đ'])),
-            TextInput::make('amount')->label('Số tiền (VND)')->integer()->minValue(1)->required(),
+            MoneyInput::make('amount')->label('Số tiền')->minValue(1)->required(),
             DatePicker::make('paid_at')->label('Ngày chuyển tiền')->default(today())->required()->maxDate(today()),
             TextInput::make('reference')->label('Mã giao dịch / chứng từ')->maxLength(255),
             Textarea::make('notes')->label('Ghi chú')->maxLength(2000)->columnSpanFull(),

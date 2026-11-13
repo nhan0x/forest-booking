@@ -30,6 +30,8 @@ class CreatorResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Danh bạ KOC';
 
+    protected static bool $hasTitleCaseModelLabel = false;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-user-group';
 
     protected static ?int $navigationSort = 3;

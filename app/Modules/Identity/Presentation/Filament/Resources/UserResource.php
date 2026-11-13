@@ -25,6 +25,8 @@ class UserResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Tài khoản';
 
+    protected static bool $hasTitleCaseModelLabel = false;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-users';
 
     protected static ?int $navigationSort = 1;

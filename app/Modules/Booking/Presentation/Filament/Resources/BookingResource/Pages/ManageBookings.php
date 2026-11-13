@@ -3,18 +3,52 @@
 namespace App\Modules\Booking\Presentation\Filament\Resources\BookingResource\Pages;
 
 use App\Modules\Booking\Application\SaveBooking;
+use App\Modules\Booking\Domain\BookingStage;
+use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
 use App\Shared\Concerns\ReportsActionErrors;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
+use Filament\Schemas\Components\Tabs\Tab;
+use Illuminate\Database\Eloquent\Builder;
 
 class ManageBookings extends ManageRecords
 {
     protected static string $resource = BookingResource::class;
 
+    protected ?string $subheading = 'Mỗi dòng là một đợt hợp tác với một KOC. Bấm vào dòng để xem chi tiết, "Thêm video" khi KOC đã đăng clip.';
+
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Thêm hợp tác')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data)))];
+        return [CreateAction::make()->label('Thêm hợp tác')->modalHeading('Thêm hợp tác mới')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data)))];
+    }
+
+    /**
+     * Quick views a new staff member needs every day, so the filter panel is rarely required.
+     *
+     * @return array<string, Tab>
+     */
+    public function getTabs(): array
+    {
+        $waiting = array_map(fn (BookingStage $s) => $s->value, BookingStage::waitingForClips());
+        $count = fn (callable $scope): int => $scope(Booking::visibleTo(auth()->user())->where('status', 'active'))->count();
+        $tabs = [
+            'all' => [Tab::make('Tất cả'), null],
+            'waiting' => [Tab::make('Chờ clip'), fn (Builder $query) => $query->where('status', 'active')->whereIn('stage', $waiting)],
+            'overdue' => [Tab::make('Quá hạn')->badgeColor('danger'), fn (Builder $query) => $query->where('status', 'active')->whereDate('air_deadline', '<', today())->whereIn('stage', $waiting)],
+            'to_pay' => [Tab::make('Chờ thanh toán'), fn (Builder $query) => $query->where('status', 'active')->where('stage', BookingStage::Aired->value)],
+            'unknown_fee' => [Tab::make('Chưa rõ phí')->badgeColor('gray'), fn (Builder $query) => $query->where('status', 'active')->whereNull('fee')],
+            'done' => [Tab::make('Hoàn tất'), fn (Builder $query) => $query->where('stage', BookingStage::Done->value)],
+        ];
+
+        return collect($tabs)->map(function (array $entry) use ($count) {
+            [$tab, $scope] = $entry;
+            if (! $scope) {
+                return $tab;
+            }
+
+            return $tab->modifyQueryUsing($scope)->badge(fn () => $count($scope) ?: null);
+        })->all();
     }
 }

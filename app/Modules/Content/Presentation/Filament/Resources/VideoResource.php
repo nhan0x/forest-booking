@@ -6,6 +6,7 @@ use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Shared\Concerns\ReportsActionErrors;
+use App\Shared\Forms\MoneyInput;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
@@ -30,6 +31,8 @@ class VideoResource extends Resource
 
     protected static ?string $pluralModelLabel = 'Video';
 
+    protected static bool $hasTitleCaseModelLabel = false;
+
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-play-circle';
 
     protected static ?int $navigationSort = 2;
@@ -44,7 +47,7 @@ class VideoResource extends Resource
             Select::make('product')->label('Sản phẩm gắn link')->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt'])->required(),
             DatePicker::make('published_at')->label('Ngày đăng thực tế')->default(today())->required()->helperText('Clip bù vẫn tính sản lượng theo ngày này.'),
             Textarea::make('ads_code')->label('Mã ads')->maxLength(2000),
-            TextInput::make('clip_fee')->label('Phí clip (VND)')->integer()->minValue(0)->helperText('Chỉ dùng khi đợt tính phí mỗi clip; trống sẽ lấy đơn giá đợt.'),
+            MoneyInput::make('clip_fee')->label('Phí clip')->helperText('Chỉ dùng khi đợt tính phí mỗi clip; trống sẽ lấy đơn giá đợt.'),
         ])->columns(2);
     }
 
@@ -61,9 +64,9 @@ class VideoResource extends Resource
             TextColumn::make('clip_fee')->label('Phí clip')->money('VND')->placeholder('Phí cả đợt'),
         ])->filters([
             SelectFilter::make('product')->label('Sản phẩm')->options(['Dầu ủ' => 'Dầu ủ', 'Xịt' => 'Xịt', 'Cặp gội xả' => 'Cặp gội xả', 'Combo ủ xịt' => 'Combo ủ xịt']),
-            Filter::make('period')->label('Ngày đăng')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])->query(fn (Builder $q, array $data) => $q->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '<=', $v))),
-            Filter::make('missing_date')->label('Thiếu ngày đăng')->query(fn (Builder $q) => $q->whereNull('published_at')),
-            Filter::make('missing_ads')->label('Thiếu mã ads')->query(fn (Builder $q) => $q->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', ''))),
+            Filter::make('period')->label('Ngày đăng')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '<=', $v))),
+            Filter::make('missing_date')->label('Thiếu ngày đăng')->query(fn (Builder $query) => $query->whereNull('published_at')),
+            Filter::make('missing_ads')->label('Thiếu mã ads')->query(fn (Builder $query) => $query->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', ''))),
         ])->recordActions([EditAction::make()->label('Sửa')->using(fn (Video $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data, $record)))])->defaultSort('published_at', 'desc')->poll('15s')->striped();
     }
 

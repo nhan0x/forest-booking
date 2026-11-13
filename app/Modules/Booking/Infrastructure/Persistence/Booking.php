@@ -111,7 +111,12 @@ class Booking extends Model
             return $this->source_payment.' (Sheet)';
         }
 
-        return BookingAmounts::paymentStatus($this->due, $this->paid);
+        $status = BookingAmounts::paymentStatus($this->due, $this->paid);
+        if ($this->fee_type === 'clip' && $this->promised_clips !== null && $this->videos->count() < $this->promised_clips && in_array($status, ['Đã trả', 'Chưa trả', 'Đã trả một phần'], true)) {
+            return $status.' · '.$this->videos->count().'/'.$this->promised_clips.' clip đã lên';
+        }
+
+        return $status;
     }
 
     public function getProgressAttribute(): string

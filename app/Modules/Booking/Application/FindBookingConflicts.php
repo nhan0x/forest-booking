@@ -27,7 +27,7 @@ final class FindBookingConflicts
         if ($creator?->rating === 'blacklist') {
             $warnings[] = 'KOC đang trong danh sách KHÔNG BOOK'.($creator->rating_note ? ': '.$creator->rating_note : '.');
         }
-        $center = CarbonImmutable::parse($month ?: today())->startOfMonth();
+        $center = CarbonImmutable::parse(preg_match('/^\d{4}-\d{2}$/', (string) $month) ? $month.'-01' : ($month ?: today()))->startOfMonth();
         $clashes = Booking::with('owner')->where('creator_id', $creatorId)->where('status', 'active')
             ->when($ownerId, fn ($q) => $q->where('owner_id', '!=', $ownerId))
             ->when($exceptBookingId, fn ($q) => $q->whereKeyNot($exceptBookingId))
