@@ -72,6 +72,19 @@ Bỏ `--dry-run` để lưu. Có thể chạy lặp lại khi nhân viên còn d
 
 Sau khi nhập, chạy `./php-local artisan videos:resolve-short-links` để đổi link rút gọn thành ID video và đưa clip trùng vào hàng chờ.
 
+## Quy trình cập nhật (CI/CD)
+
+| Nhánh | Địa chỉ | Dữ liệu |
+|---|---|---|
+| `staging` | https://staging.forestbooking.name.vn (có mật khẩu chặn người ngoài) | Dữ liệu giả lập |
+| `main` | https://forestbooking.name.vn | Dữ liệu thật |
+
+1. Làm tính năng trên máy, đẩy lên nhánh `staging`. GitHub Actions chạy Pint + PHPUnit; đạt thì tự cập nhật staging.
+2. Kiểm tra trên staging. Đồng ý thì gộp `staging` vào `main` (pull request hoặc merge). GitHub chạy kiểm tra lại rồi tự cập nhật web thật.
+3. Bước nào không đạt thì dừng, web không bị cập nhật. Muốn quay lại bản trước: revert commit trên `main` và đẩy lên.
+
+Khóa deploy của GitHub (secret `DEPLOY_SSH_KEY`) chỉ chạy được `/usr/local/bin/forest-deploy staging|production` trên VPS. Thay đổi cơ sở dữ liệu lớn: sao lưu trước bằng `scripts/deploy/backup.sh`.
+
 ## Kiểm tra
 
 ```sh
