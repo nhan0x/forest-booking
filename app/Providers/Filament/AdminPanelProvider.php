@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Modules\Booking\Presentation\Filament\Pages\SheetImportPage;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingSourceRowResource;
 use App\Modules\Catalog\Presentation\Filament\Resources\ProductResource;
@@ -47,7 +48,7 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode(false)
             ->sidebarWidth('235px')
             ->homeUrl(fn () => Overview::getUrl())
-            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=6">'))
+            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=7">'))
             ->renderHook('panels::auth.login.form.after', fn () => view('filament.demo-notice'))
             ->renderHook('panels::body.start', fn () => app()->environment('staging') ? new HtmlString('<div class="forest-staging-bar">BẢN THỬ NGHIỆM (STAGING) · Dữ liệu giả lập · Mọi thay đổi ở đây không ảnh hưởng web thật</div>') : '')
             ->colors([
@@ -77,6 +78,7 @@ class AdminPanelProvider extends PanelProvider
                 Overview::class,
                 Tasks::class,
                 CostReportPage::class,
+                SheetImportPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([

@@ -62,10 +62,12 @@ Không cần Node để chạy giao diện này: dùng assets Filament đã biê
 
 ## Nhập lại từ Google Sheets
 
-Tải bản .xlsx gốc (File → Tải xuống → Microsoft Excel), rồi chạy thử trước:
+Quản lý dùng trang **Hợp tác KOC → Nhập từ Sheet**: tải file .xlsx (Tệp → Tải xuống → Microsoft Excel), xem kết quả kiểm tra, bấm "Nhập vào web". File bị xoá sau khi nhập hoặc huỷ, file bỏ dở tự xoá sau 1 giờ. Tên trong Sheet tự khớp với tên tài khoản nhân viên (thêm tên gọi khác trong `SyncBookingSheet::OWNER_ALIASES`). Máy chủ cần `scripts/deploy/php-forest.ini` để nhận file trên 2 MB.
+
+Dòng lệnh tương đương (--owners không bắt buộc):
 
 ```sh
-./php-local artisan booking:import-xlsx "đường/dẫn/file.xlsx" --year=2026 --owners='{"Thảo":2,"Ngân":3}' --dry-run
+./php-local artisan booking:import-xlsx "đường/dẫn/file.xlsx" --year=2026 --dry-run
 ```
 
 Bỏ `--dry-run` để lưu. Có thể chạy lặp lại khi nhân viên còn dùng Sheet song song: dòng không đổi bị bỏ qua, dòng mới được thêm, dòng đã sửa giữ nguyên dữ liệu trên web nhưng quay về "Dòng cần xử lý" kèm chênh lệch từng ô; link air mới điền được thêm thành video. Mặc định đọc tab của Thảo, Minh Ngân, Khánh Như, Gia Nhung và các tab "BOOKING KOC T12–T3" (người phụ trách lấy theo từng dòng, T12 tính năm 2025). --owners ánh xạ tên trong Sheet sang ID tài khoản, VD {"Thảo":2,"Ngân":3,"Minh Ngân":3,"Minh Ngân Khoa":3,"Khánh Như":4,"Gia Nhung":5,"Hoa":6,"Ngọc":7}. Dòng có cột phụ trách khác tên tab được đưa vào Dòng cần xử lý. File đã ẩn dữ liệu ("[Đã ẩn]", "ADS-MAU-…") sẽ bị từ chối.
