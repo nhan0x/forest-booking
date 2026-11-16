@@ -29,7 +29,7 @@ final class RebookBooking
         $last = $bookings->first();
 
         return 'Book lại: đã hợp tác '.$bookings->count().' lần · gần nhất '.$last->cooperation_month->format('m/Y').' ('.$last->owner->name.'): '
-            .self::terms($last).', '.($last->promised_clips === null ? $last->videos->count().' link' : $last->videos->count().'/'.$last->promised_clips.' clip đã lên').', '.$last->payment_status.($last->status === 'cancelled' ? ' (đợt đã hủy)' : '').'.';
+            .self::terms($last).', '.($last->promised_clips === null ? $last->videos->count().' link' : $last->videos->count().'/'.$last->promised_clips.' clip đã lên').', '.explode(' · ', $last->payment_status)[0].($last->status === 'cancelled' ? ' (đợt đã hủy)' : '').'.';
     }
 
     /**

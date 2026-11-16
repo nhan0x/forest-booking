@@ -42,6 +42,7 @@ class RebookTest extends TestCase
         $line = app(RebookBooking::class)->history($this->last->creator_id);
         $this->assertStringStartsWith('Book lại: đã hợp tác', $line);
         $this->assertStringContainsString($this->last->cooperation_month->format('m/Y').' ('.$this->thao->name.'): 300.000 đ cả đợt', $line);
+        $this->assertSame(1, substr_count($line, 'clip đã lên'), 'Clip progress is said once');
         $this->assertSame('KOC mới: chưa hợp tác lần nào.', app(RebookBooking::class)->history(Creator::create(['name' => 'Mới', 'tiktok_id' => 'brand.new'])->id));
     }
 
