@@ -48,7 +48,8 @@ class VideoResource extends Resource
             Select::make('product_id')->label('Sản phẩm gắn link')->options(fn (?Video $record) => Product::options([$record?->product_id]))->required(),
             DatePicker::make('published_at')->label('Ngày đăng thực tế')->default(today())->required()->helperText('Clip bù vẫn tính sản lượng theo ngày này.'),
             Textarea::make('ads_code')->label('Mã ads')->maxLength(2000),
-            MoneyInput::make('clip_fee')->label('Phí clip')->helperText('Chỉ dùng khi đợt tính phí mỗi clip; trống sẽ lấy đơn giá đợt.'),
+            MoneyInput::make('clip_fee')->label('Phí clip (không bắt buộc)')->placeholder('Để trống')
+                ->helperText('Không nhập cũng không sao: web tự lấy giá trong Hợp tác. Chỉ nhập khi clip này có giá khác giá đã hẹn.'),
         ])->columns(2);
     }
 
