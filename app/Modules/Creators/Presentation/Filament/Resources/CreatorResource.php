@@ -18,7 +18,6 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
-use Illuminate\Database\Eloquent\Builder;
 
 class CreatorResource extends Resource
 {
@@ -104,11 +103,6 @@ class CreatorResource extends Resource
         }
 
         return request()->attributes->get($key);
-    }
-
-    public static function getEloquentQuery(): Builder
-    {
-        return parent::getEloquentQuery()->when(auth()->user()->role === 'staff', fn ($q) => $q->where(fn ($q) => $q->where('created_by', auth()->id())->orWhereHas('bookings', fn ($b) => $b->where('owner_id', auth()->id()))));
     }
 
     public static function getPages(): array
