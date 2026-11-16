@@ -41,6 +41,9 @@ final class SheetReview
     /** @var array<string, string> */
     public const SHORT_LABELS = [self::MONEY => 'Tiền', self::COMMITMENT => 'Cam kết', self::VIDEO => 'Video', self::OTHER => 'Khác'];
 
+    /** Badge colour per to-do label prefix (money and commitment first). */
+    public const TASK_COLORS = ['Nhập phí' => 'danger', 'Chọn cả đợt' => 'danger', 'Nhập số clip' => 'warning', 'Kiểm tra' => 'info', 'Xem' => 'gray', 'Kế toán' => 'gray'];
+
     /** Prefixes of the reasons the importer writes, per category. Anything else counts as "other". */
     private const MARKERS = [
         self::MONEY => ['Phí chưa đủ rõ để tính', 'Chưa rõ phí cả đợt hay mỗi clip'],
@@ -83,6 +86,67 @@ final class SheetReview
             ->where(fn (Builder $q) => $q->whereExists($this->openRows())
                 ->orWhere(fn (Builder $q) => $q->where('bookings.status', '!=', 'cancelled')
                     ->where(fn (Builder $q) => $q->whereNull('bookings.promised_clips')->orWhere('bookings.stage', 'done')->orWhere($this->moneyUnclear()))));
+    }
+
+    /**
+     * Bookings where the owner still has something to fill in or check: fee, fee type, clip commitment, or open Sheet notes.
+     */
+    public function whereStaffWork(Builder $query): Builder
+    {
+        return $query->whereNotIn('bookings.id', array_keys($this->settledIds()))
+            ->where(fn (Builder $q) => $q->whereExists($this->openRows())
+                ->orWhere(fn (Builder $q) => $q->where('bookings.status', '!=', 'cancelled')
+                    ->where(fn (Builder $q) => $q->whereNull('bookings.promised_clips')->orWhere($this->feeUnclear()))));
+    }
+
+    /**
+     * Bookings where only a manager / accountant can act: payment noted in the Sheet but not recorded, or paid more than the fee.
+     */
+    public function wherePaymentWork(Builder $query): Builder
+    {
+        return $query->whereNotIn('bookings.id', array_keys($this->settledIds()))->where('bookings.status', '!=', 'cancelled')
+            ->where(fn (Builder $q) => $q->where('bookings.stage', 'done')->orWhere($this->paymentUnclear()));
+    }
+
+    /**
+     * Short to-do labels for one booking, in the order staff should do them.
+     *
+     * @return list<array{key: string, label: string, color: string}>
+     */
+    public function tasks(Booking $booking): array
+    {
+        $tasks = [];
+        $open = $booking->sourceRows->filter(fn (BookingSourceRow $row) => self::isOpen($row));
+        if ($booking->status !== 'cancelled') {
+            if ($booking->fee === null) {
+                $tasks[] = ['key' => 'fee', 'label' => 'Nhập phí', 'color' => 'danger'];
+            } elseif ($booking->fee_type === 'unknown' && $booking->fee !== 0) {
+                $tasks[] = ['key' => 'fee_type', 'label' => 'Chọn cả đợt / mỗi clip', 'color' => 'danger'];
+            } elseif ($booking->fee_type === 'clip' && ($missing = $booking->videos->whereNull('clip_fee')->count()) > 0) {
+                $tasks[] = ['key' => 'clip_fee', 'label' => "Nhập phí {$missing} clip", 'color' => 'danger'];
+            }
+            if ($booking->promised_clips === null) {
+                $tasks[] = ['key' => 'commitment', 'label' => 'Nhập số clip cam kết', 'color' => 'warning'];
+            }
+        }
+        $videoRows = $open->filter(fn (BookingSourceRow $row) => collect($row->issues)->contains(fn (string $r) => self::categoryOf($r) === self::VIDEO))->count();
+        if ($videoRows) {
+            $tasks[] = ['key' => 'video', 'label' => "Kiểm tra {$videoRows} link", 'color' => 'info'];
+        }
+        $noteRows = $open->filter(fn (BookingSourceRow $row) => collect($row->issues)->contains(fn (string $r) => self::categoryOf($r) !== self::VIDEO))->count();
+        if ($noteRows) {
+            $tasks[] = ['key' => 'notes', 'label' => "Xem {$noteRows} ghi chú Sheet", 'color' => 'gray'];
+        }
+        if ($booking->status !== 'cancelled') {
+            $due = $booking->due;
+            if (filled($booking->source_payment) && $booking->paid === 0 && $due !== 0) {
+                $tasks[] = ['key' => 'payment', 'label' => 'Kế toán: đối chiếu thanh toán', 'color' => 'gray'];
+            } elseif ($due !== null && $booking->paid > $due) {
+                $tasks[] = ['key' => 'payment', 'label' => 'Kế toán: trả vượt phí', 'color' => 'gray'];
+            }
+        }
+
+        return $tasks;
     }
 
     /**
@@ -250,13 +314,29 @@ final class SheetReview
      */
     private function moneyUnclear(): Closure
     {
-        $paid = "(select coalesce(sum(case when payments.kind = 'refund' then -payments.amount else payments.amount end), 0) from payments where payments.booking_id = bookings.id)";
+        return fn (Builder $q) => $q->where($this->feeUnclear())->orWhere($this->paymentUnclear());
+    }
 
+    /**
+     * Fee unknown, fee type unknown, or a per-clip fee missing.
+     */
+    private function feeUnclear(): Closure
+    {
         return fn (Builder $q) => $q->whereNull('bookings.fee')
             ->orWhere(fn (Builder $q) => $q->where('bookings.fee_type', 'unknown')->where('bookings.fee', '!=', 0))
-            ->orWhere(fn (Builder $q) => $q->where('bookings.fee_type', 'clip')->whereExists(fn (QueryBuilder $v) => $v->select(DB::raw(1))->from('videos')->whereColumn('videos.booking_id', 'bookings.id')->whereNull('videos.clip_fee')))
-            ->orWhere(fn (Builder $q) => $q->whereNotNull('bookings.source_payment')->where('bookings.source_payment', '!=', '')->where('bookings.fee', '!=', 0)
-                ->whereNotExists(fn (QueryBuilder $p) => $p->select(DB::raw(1))->from('payments')->whereColumn('payments.booking_id', 'bookings.id')))
+            ->orWhere(fn (Builder $q) => $q->where('bookings.fee_type', 'clip')->whereExists(fn (QueryBuilder $v) => $v->select(DB::raw(1))->from('videos')->whereColumn('videos.booking_id', 'bookings.id')->whereNull('videos.clip_fee')));
+    }
+
+    /**
+     * A Sheet payment note with no recorded payment, or more paid than the fee.
+     */
+    private function paymentUnclear(): Closure
+    {
+        $paid = "(select coalesce(sum(case when payments.kind = 'refund' then -payments.amount else payments.amount end), 0) from payments where payments.booking_id = bookings.id)";
+
+        return fn (Builder $q) => $q->where(fn (Builder $q) => $q->whereNotNull('bookings.source_payment')->where('bookings.source_payment', '!=', '')
+            ->where(fn (Builder $q) => $q->whereNull('bookings.fee')->orWhere('bookings.fee', '!=', 0))
+            ->whereNotExists(fn (QueryBuilder $p) => $p->select(DB::raw(1))->from('payments')->whereColumn('payments.booking_id', 'bookings.id')))
             ->orWhere(fn (Builder $q) => $q->where('bookings.fee_type', 'batch')->whereRaw("{$paid} > bookings.fee"))
             ->orWhere(fn (Builder $q) => $q->where('bookings.fee_type', 'clip')->whereRaw("{$paid} > (select coalesce(sum(videos.clip_fee), 0) from videos where videos.booking_id = bookings.id)"));
     }

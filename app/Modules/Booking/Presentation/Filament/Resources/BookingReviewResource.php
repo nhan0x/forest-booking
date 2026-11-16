@@ -4,14 +4,10 @@ namespace App\Modules\Booking\Presentation\Filament\Resources;
 
 use App\Models\User;
 use App\Modules\Booking\Application\SheetReview;
-use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Infrastructure\Persistence\BookingSourceRow;
 use Carbon\Carbon;
 use Filament\Actions\Action;
-use Filament\Actions\ActionGroup;
-use Filament\Forms\Components\Textarea;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -86,52 +82,27 @@ class BookingReviewResource extends Resource
             TextColumn::make('creator.name')->label('Đợt / KOC')->weight('medium')
                 ->searchable(query: fn (Builder $query, string $search) => $query->where(fn (Builder $query) => $query->where('bookings.code', 'like', "%{$search}%")
                     ->orWhereHas('creator', fn (Builder $query) => $query->where('name', 'like', "%{$search}%")->orWhere('tiktok_id', 'like', '%'.ltrim($search, '@').'%'))))
-                ->description(fn (Booking $r) => '@'.$r->creator->tiktok_id.' · '.$r->code.' · '.$r->cooperation_month->format('m/Y')),
+                ->description(fn (Booking $r) => '@'.$r->creator->tiktok_id.' · tháng '.$r->cooperation_month->format('m/Y')),
             TextColumn::make('owner.name')->label('Phụ trách')->visible(fn () => auth()->user()->role !== 'staff'),
-            TextColumn::make('payment_status')->label('Phí / thanh toán')->badge()->color('gray')
-                ->description(fn (Booking $r) => $r->fee === null ? 'Phí chưa rõ' : number_format($r->fee, 0, ',', '.').' đ · '.match ($r->fee_type) {
-                    'batch' => 'cả đợt', 'clip' => 'mỗi clip', default => 'chưa rõ cách tính'
-                }),
-            TextColumn::make('progress')->label('Clip')->badge()->color('info')
-                ->description(fn (Booking $r) => $r->stage->label()),
-            TextColumn::make('problems')->label('Cần đối chiếu')
-                ->state(fn (Booking $r) => array_map(fn (array $p) => SheetReview::SHORT_LABELS[$p['category']].' · '.$p['text'], app(SheetReview::class)->problems($r, $r->sourceRows)))
-                ->listWithLineBreaks()->bulleted()->limitList(4)->expandableLimitedList()->wrap()->placeholder('Không còn vấn đề')
-                ->extraHeaderAttributes(['style' => 'min-width: 26rem']),
-            TextColumn::make('source_rows_state')->label('Dòng nguồn')
-                ->state(fn (Booking $r) => $r->sourceRows->filter(fn (BookingSourceRow $row) => SheetReview::isOpen($row))->count().'/'.$r->sourceRows->count().' chưa xác nhận'),
+            TextColumn::make('tasks')->label('Việc cần làm')
+                ->state(fn (Booking $r) => array_column(app(SheetReview::class)->tasks($r), 'label'))
+                ->badge()->color(fn (string $state) => collect(app(SheetReview::class)::TASK_COLORS)->first(fn (string $color, string $prefix) => str_starts_with($state, $prefix)) ?? 'gray')
+                ->placeholder('Xong'),
+            TextColumn::make('sheet')->label('Sheet ghi')
+                ->state(fn (Booking $r) => 'Phí: '.($r->sourceRows->pluck('source_fee')->filter()->first() ?: 'trống'))
+                ->description(fn (Booking $r) => $r->sourceRows->count().' dòng · '.$r->sourceRows->filter(fn (BookingSourceRow $row) => filled($row->source_url))->count().' link'.(filled($r->source_payment) ? ' · TT: '.$r->source_payment : '')),
         ])->filters([
-            SelectFilter::make('scope')->label('Phạm vi')->options(['open' => 'Cần đối chiếu', 'all' => 'Tất cả đợt từ Sheet (gồm đợt đã hoàn tất, đã trả đủ)'])
-                ->default('open')->selectablePlaceholder(false)
-                ->query(fn (Builder $query, array $data) => ($data['value'] ?? 'open') === 'all' ? $query : app(SheetReview::class)->whereNeedsReview($query)),
-            SelectFilter::make('category')->label('Loại vấn đề')->options(SheetReview::CATEGORIES)
-                ->query(fn (Builder $query, array $data) => filled($data['value'] ?? null) ? app(SheetReview::class)->whereCategory($query, $data['value']) : $query),
             SelectFilter::make('owner_id')->label('Nhân viên')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))->visible(fn () => auth()->user()->role !== 'staff'),
             SelectFilter::make('cooperation_month')->label('Tháng hợp tác')->options(fn () => Booking::select('cooperation_month')->distinct()->orderByDesc('cooperation_month')->pluck('cooperation_month', 'cooperation_month')->map(fn ($s) => Carbon::parse($s)->format('m/Y'))),
-            SelectFilter::make('stage')->label('Bước')->options(BookingStage::options())->multiple(),
+            SelectFilter::make('category')->label('Loại việc')->options(SheetReview::CATEGORIES)
+                ->query(fn (Builder $query, array $data) => filled($data['value'] ?? null) ? app(SheetReview::class)->whereCategory($query, $data['value']) : $query),
         ])->recordActions([
-            ActionGroup::make([
-                Action::make('sourceRows')->label('Xem dòng nguồn')->icon('heroicon-o-document-text')->color('gray')
-                    ->modalHeading(fn (Booking $r) => 'Dòng nguồn của đợt '.$r->code)->modalWidth('5xl')->modalSubmitAction(false)->modalCancelActionLabel('Đóng')
-                    ->modalContent(fn (Booking $r) => view('filament.review.source-rows', [
-                        'rows' => $r->sourceRows->sortBy('source_row'),
-                        'rowsUrl' => BookingSourceRowResource::getUrl(parameters: ['filters' => ['booking' => ['code' => $r->code], 'pending' => ['value' => '']]]),
-                    ])),
-                Action::make('openBooking')->label('Sửa đợt')->icon('heroicon-o-pencil-square')->color('gray')
-                    ->url(fn (Booking $r) => BookingResource::getUrl(parameters: ['search' => $r->code])),
-            ])->label('Xem / sửa')->button()->color('gray'),
-            Action::make('confirm')->label('Xác nhận đã đối chiếu')->icon('heroicon-o-check')->color('success')
-                ->visible(fn (Booking $r) => $r->sourceRows->contains(fn (BookingSourceRow $row) => SheetReview::isOpen($row)) && Gate::allows('update', $r))
-                ->modalHeading('Xác nhận đã đối chiếu đợt này?')
-                ->modalDescription(fn (Booking $r) => 'Đánh dấu '.$r->sourceRows->filter(fn (BookingSourceRow $row) => SheetReview::isOpen($row))->count().' dòng nguồn của đợt là đã đối chiếu. Phí, số clip cam kết và thanh toán còn thiếu vẫn hiện ở đây cho tới khi được nhập trong đợt.')
-                ->schema([Textarea::make('note')->label('Đã làm gì?')->placeholder('VD: đã sửa phí trong Hợp tác, đã gộp clip trùng…')])
-                ->action(function (Booking $r, array $data): void {
-                    $count = app(SheetReview::class)->confirm($r, auth()->user(), $data['note'] ?? null);
-                    Notification::make()->success()->title("Đã xác nhận {$count} dòng nguồn của đợt {$r->code}")->send();
-                }),
-        ])->defaultSort('cooperation_month', 'desc')->striped()
-            ->emptyStateHeading('Không còn đợt nào cần đối chiếu')
-            ->emptyStateDescription('Dòng chưa ghép được vào đợt nằm ở nút "Dòng chưa ghép đợt" phía trên.');
+            Action::make('work')->label('Làm')->icon('heroicon-o-arrow-right')->button()
+                ->url(fn (Booking $r, $livewire) => BookingReviewResource\Pages\WorkOnBooking::getUrl(['record' => $r, 'nhom' => in_array($livewire->activeTab ?? null, BookingReviewResource\Pages\WorkOnBooking::SCOPES, true) ? $livewire->activeTab : 'all'])),
+        ])->recordUrl(fn (Booking $r, $livewire) => BookingReviewResource\Pages\WorkOnBooking::getUrl(['record' => $r, 'nhom' => in_array($livewire->activeTab ?? null, BookingReviewResource\Pages\WorkOnBooking::SCOPES, true) ? $livewire->activeTab : 'all']))
+            ->defaultSort('cooperation_month', 'desc')->striped()
+            ->emptyStateHeading('Nhóm này đã xong')
+            ->emptyStateDescription('Xem các nhóm khác ở thanh phía trên. Dòng chưa ghép được vào đợt nằm ở nút "Dòng chưa ghép đợt".');
     }
 
     public static function getEloquentQuery(): Builder
@@ -141,6 +112,9 @@ class BookingReviewResource extends Resource
 
     public static function getPages(): array
     {
-        return ['index' => BookingReviewResource\Pages\ListBookingReviews::route('/')];
+        return [
+            'index' => BookingReviewResource\Pages\ListBookingReviews::route('/'),
+            'work' => BookingReviewResource\Pages\WorkOnBooking::route('/{record}/lam'),
+        ];
     }
 }

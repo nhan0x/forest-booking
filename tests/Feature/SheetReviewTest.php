@@ -7,10 +7,12 @@ use App\Models\User;
 use App\Modules\Booking\Application\ImportBookingSnapshot;
 use App\Modules\Booking\Application\SheetReview;
 use App\Modules\Booking\Application\SyncBookingSheet;
+use App\Modules\Booking\Domain\SheetFeeHint;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Infrastructure\Persistence\BookingSourceRow;
 use App\Modules\Booking\Infrastructure\Spreadsheet\BookingWorkbookReader;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingReviewResource\Pages\ListBookingReviews;
+use App\Modules\Booking\Presentation\Filament\Resources\BookingReviewResource\Pages\WorkOnBooking;
 use App\Shared\Export\XlsxWriter;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -153,24 +155,62 @@ class SheetReviewTest extends TestCase
 
         $this->actingAs($this->manager);
         Livewire::test(ListBookingReviews::class)
+            ->assertSee('Cách dọn dữ liệu')
+            ->assertSee('Dòng chưa ghép đợt (1)')
+            ->set('activeTab', 'older')
             ->assertCanSeeTableRecords([$grouped, $this->bookingOf(6)])
             ->assertCanNotSeeTableRecords([$settled])
-            ->assertSee('Dòng chưa ghép đợt (1)')
-            ->filterTable('scope', 'all')->assertCanSeeTableRecords([$settled])
-            ->filterTable('scope', 'open')->filterTable('category', SheetReview::VIDEO)->assertCanNotSeeTableRecords([$grouped]);
+            ->assertSee('Nhập phí')->assertSee('Nhập số clip cam kết')
+            ->set('activeTab', 'recent')->assertCanNotSeeTableRecords([$grouped])
+            ->set('activeTab', 'all')->assertCanSeeTableRecords([$grouped, $settled]);
 
         $this->actingAs($this->thao);
-        Livewire::test(ListBookingReviews::class)->assertCanSeeTableRecords([$grouped])->assertCanNotSeeTableRecords([$this->bookingOf(6)])
-            ->callTableAction('confirm', $grouped, ['note' => 'Đã đối chiếu phí với KOC'])->assertHasNoTableActionErrors();
-        $this->assertSame(0, BookingSourceRow::where('booking_id', $grouped->id)->needsReview()->count());
-        $this->assertSame(2, BookingSourceRow::where('booking_id', $grouped->id)->whereNotNull('resolved_at')->where('resolved_by', $this->thao->id)->count());
-        $this->assertDatabaseHas('audit_logs', ['entity_type' => 'review', 'event' => 'reviewed', 'entity_id' => $grouped->id, 'actor_id' => $this->thao->id]);
-        $this->assertNull($grouped->fresh()->fee, 'Unknown fee is never turned into 0');
-        $this->assertDatabaseCount('payments', 1);
-        Livewire::test(ListBookingReviews::class)->assertCanSeeTableRecords([$grouped]);
+        Livewire::test(ListBookingReviews::class)->set('activeTab', 'older')
+            ->assertCanSeeTableRecords([$grouped])->assertCanNotSeeTableRecords([$this->bookingOf(6)]);
 
+        $work = Livewire::test(WorkOnBooking::class, ['record' => $grouped->getKey()])
+            ->assertSee('Sheet ghi gì')->assertSee('300/3vid')
+            ->assertFormFieldExists('fee')->assertFormFieldExists('promised_clips');
+        $this->assertNull($grouped->fresh()->fee, 'The Sheet suggestion is never saved on its own');
+        $work->callAction('saveNext')->assertNotified('Chưa có gì để lưu');
+        $this->assertNull($grouped->fresh()->fee);
+
+        $work->fillForm(['fee' => 300000, 'fee_type' => 'batch', 'promised_clips' => 3, 'rows_checked' => true, 'note' => 'Đã hỏi KOC'])
+            ->callAction('saveNext')->assertRedirect();
+        $grouped->refresh();
+        $this->assertSame(300000, $grouped->fee);
+        $this->assertSame('batch', $grouped->fee_type);
+        $this->assertSame(3, $grouped->promised_clips);
+        $this->assertSame('active', $grouped->status);
+        $this->assertSame(0, BookingSourceRow::where('booking_id', $grouped->id)->needsReview()->count());
+        $this->assertSame(2, BookingSourceRow::where('booking_id', $grouped->id)->where('resolved_by', $this->thao->id)->count());
+        $this->assertDatabaseHas('audit_logs', ['entity_type' => 'review', 'event' => 'reviewed', 'entity_id' => $grouped->id, 'actor_id' => $this->thao->id]);
+        $this->assertDatabaseCount('payments', 1);
+        $this->assertFalse(app(SheetReview::class)->whereStaffWork(Booking::query())->whereKey($grouped->id)->exists(), 'Nothing left for the owner');
+
+        $this->actingAs($this->nhung)->get(WorkOnBooking::getUrl(['record' => $grouped]))->assertNotFound();
         $this->actingAs(User::factory()->create(['role' => 'finance']))->get('/admin/sheet-review')->assertForbidden();
-        $this->actingAs($this->nhung);
-        Livewire::test(ListBookingReviews::class)->assertCanNotSeeTableRecords([$grouped])->assertCanSeeTableRecords([$this->bookingOf(6)]);
+    }
+
+    public function test_cancelled_booking_needs_no_fee_or_commitment(): void
+    {
+        $this->import([$this->row(2, ['handle' => 'gone.koc'])]);
+        $booking = $this->bookingOf(2);
+        $this->actingAs($this->thao);
+        Livewire::test(WorkOnBooking::class, ['record' => $booking->getKey()])->fillForm(['cancelled' => true])->callAction('save');
+        $booking->refresh();
+        $this->assertSame('cancelled', $booking->status);
+        $this->assertNull($booking->fee);
+        $this->assertFalse(app(SheetReview::class)->whereStaffWork(Booking::query())->whereKey($booking->id)->exists());
+    }
+
+    public function test_sheet_fee_hints(): void
+    {
+        $this->assertSame(['fee' => 300000, 'fee_type' => 'batch', 'clips' => 3], array_intersect_key(SheetFeeHint::parse('300/3vid'), array_flip(['fee', 'fee_type', 'clips'])));
+        $this->assertSame(['fee' => 250000, 'fee_type' => 'clip', 'clips' => null], array_intersect_key(SheetFeeHint::parse('250k/vid'), array_flip(['fee', 'fee_type', 'clips'])));
+        $this->assertSame(['fee' => 1000000, 'fee_type' => null, 'clips' => null], array_intersect_key(SheetFeeHint::parse('1tr'), array_flip(['fee', 'fee_type', 'clips'])));
+        $this->assertSame(0, SheetFeeHint::parse('FREECAST')['fee']);
+        $this->assertNull(SheetFeeHint::parse('hỏi lại KOC'));
+        $this->assertNull(SheetFeeHint::parse(''));
     }
 }
