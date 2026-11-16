@@ -73,6 +73,14 @@ class Booking extends Model
         return $this->hasMany(Payment::class);
     }
 
+    /**
+     * The Google Sheet rows this booking was imported from (kept for reconciliation history).
+     */
+    public function sourceRows(): HasMany
+    {
+        return $this->hasMany(BookingSourceRow::class);
+    }
+
     public function scopeVisibleTo(Builder $q, User $user): Builder
     {
         return $user->role === 'staff' ? $q->where('owner_id', $user->id) : $q;

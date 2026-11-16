@@ -37,7 +37,7 @@ class AuditLogResource extends Resource
         return $table->columns([
             TextColumn::make('created_at')->label('Thời điểm')->dateTime('d/m/Y H:i')->sortable(),
             TextColumn::make('actor.name')->label('Người thực hiện')->placeholder('Hệ thống'),
-            TextColumn::make('entity_label')->label('Đối tượng')->badge()->color('info')->description(fn (AuditLog $r) => $r->entity_type === 'import' ? null : '#'.$r->entity_id),
+            TextColumn::make('entity_label')->label('Đối tượng')->badge()->color('info')->description(fn (AuditLog $r) => in_array($r->entity_type, ['import', 'review'], true) ? null : '#'.$r->entity_id),
             TextColumn::make('event_label')->label('Hành động')->badge()->color(fn (AuditLog $r) => match ($r->event) {
                 'created' => 'success', 'updated' => 'warning', default => 'gray'
             }),

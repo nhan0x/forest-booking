@@ -7,7 +7,7 @@
   @endif
  </div>
  @if($tasks['review'])
- <a class="forest-card forest-task" href="{{ \App\Modules\Booking\Presentation\Filament\Resources\BookingSourceRowResource::getUrl() }}"><span class="forest-task-icon gray">≡</span><div><b>Dòng nhập từ Sheet cần xử lý</b><p>Phí chưa rõ, thiếu ngày, clip trùng, Sheet sửa sau khi nhập</p></div><strong>{{ number_format($tasks['review'],0,',','.') }}</strong><span>›</span></a>
+ <a class="forest-card forest-task" href="{{ \App\Modules\Booking\Presentation\Filament\Resources\BookingReviewResource::getUrl() }}"><span class="forest-task-icon gray">≡</span><div><b>Dữ liệu từ Sheet cần đối chiếu</b><p>Số đợt và dòng chưa ghép đợt còn tiền, số clip cam kết hoặc video chưa rõ</p></div><strong>{{ number_format($tasks['review'],0,',','.') }}</strong><span>›</span></a>
  @endif
  <div class="forest-task-grid">
   @foreach($tasks['groups'] as $group)

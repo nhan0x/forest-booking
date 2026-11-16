@@ -3,6 +3,7 @@
 namespace App\Modules\Reporting\Application;
 
 use App\Models\User;
+use App\Modules\Booking\Application\SheetReview;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Infrastructure\Persistence\BookingSourceRow;
@@ -55,7 +56,8 @@ final class TaskList
 
         return [
             'groups' => $groups,
-            'review' => BookingSourceRow::visibleTo($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner))->needsReview()->count(),
+            'review' => app(SheetReview::class)->bookings($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner))->count()
+                + BookingSourceRow::visibleTo($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner))->whereNull('booking_id')->needsReview()->count(),
         ];
     }
 

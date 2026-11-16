@@ -19,10 +19,11 @@ class AuditLog extends Model
         'App\Modules\Payments\Infrastructure\Persistence\PaymentRequest' => 'Đề xuất chi',
         'App\Modules\Catalog\Infrastructure\Persistence\Product' => 'Sản phẩm',
         'import' => 'Nhập dữ liệu',
+        'review' => 'Đối chiếu Sheet',
     ];
 
     /** @var array<string, string> */
-    public const EVENT_LABELS = ['created' => 'Tạo mới', 'updated' => 'Cập nhật', 'imported' => 'Nhập file'];
+    public const EVENT_LABELS = ['created' => 'Tạo mới', 'updated' => 'Cập nhật', 'imported' => 'Nhập file', 'cleaned' => 'Dọn cảnh báo', 'reviewed' => 'Xác nhận đối chiếu'];
 
     /** @var array<string, string> */
     private const FIELD_LABELS = [
@@ -33,6 +34,7 @@ class AuditLog extends Model
         'reference' => 'Mã giao dịch', 'name' => 'Tên', 'tiktok_id' => 'ID TikTok', 'contact' => 'Liên hệ', 'booking_id' => 'Đợt',
         'product_id' => 'Sản phẩm', 'source_product' => 'Sản phẩm (Sheet)', 'payee' => 'Nhận tiền', 'decision_note' => 'Lý do', 'kind' => 'Loại', 'air_deadline' => 'Hạn air', 'awaiting_demo' => 'Đang làm demo',
         'rating' => 'Đánh giá', 'brand' => 'Thương hiệu', 'sku' => 'SKU', 'sample_cost' => 'Giá vốn mẫu', 'aliases' => 'Tên cũ trong Sheet', 'is_active' => 'Đang book', 'rating_note' => 'Lý do đánh giá', 'source_payment' => 'Thanh toán (Sheet)',
+        'removed_warning' => 'Số dòng bỏ cảnh báo lệch tháng', 'backup_file' => 'File sao lưu', 'booking_code' => 'Mã đợt', 'rows' => 'Số dòng nguồn', 'note' => 'Ghi chú',
     ];
 
     /** @var array<string, array<string, string>> */

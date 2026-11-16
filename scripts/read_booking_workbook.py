@@ -131,8 +131,8 @@ def build_rows(name, owner, month, rows, merges, year=None):
         url = raw.get(cols['link air'], '').strip()
         if url and not published:
             issues.append('Thiếu ngày đăng đầy đủ')
-        if published and int(published[5:7]) != month:
-            issues.append('Ngày đăng khác tháng tab')
+        # A clip posted in a later month than the booking's tab (booked in August, aired in September) is normal:
+        # both the tab month and the real post date are kept, with no warning.
         fee_text = get('cast')
         fee, fee_type = parse_fee(fee_text)
         if fee is None:

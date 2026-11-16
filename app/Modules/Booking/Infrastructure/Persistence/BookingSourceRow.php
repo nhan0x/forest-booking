@@ -39,6 +39,11 @@ class BookingSourceRow extends Model
         return parent::asJson($value, $flags | JSON_UNESCAPED_UNICODE);
     }
 
+    public function booking(): BelongsTo
+    {
+        return $this->belongsTo(Booking::class);
+    }
+
     public function owner(): BelongsTo
     {
         return $this->belongsTo(User::class, 'owner_id');

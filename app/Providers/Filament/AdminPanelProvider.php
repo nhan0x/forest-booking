@@ -4,6 +4,7 @@ namespace App\Providers\Filament;
 
 use App\Modules\Booking\Presentation\Filament\Pages\SheetImportPage;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
+use App\Modules\Booking\Presentation\Filament\Resources\BookingReviewResource;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingSourceRowResource;
 use App\Modules\Catalog\Presentation\Filament\Resources\ProductResource;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
@@ -64,6 +65,7 @@ class AdminPanelProvider extends PanelProvider
             ->resources([
                 BookingResource::class,
                 BookingSourceRowResource::class,
+                BookingReviewResource::class,
                 VideoResource::class,
                 PaymentRequestResource::class,
                 PaymentResource::class,

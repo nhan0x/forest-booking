@@ -64,6 +64,10 @@ Không cần Node để chạy giao diện này: dùng assets Filament đã biê
 
 Quản lý dùng trang **Hợp tác KOC → Nhập từ Sheet**: tải file .xlsx (Tệp → Tải xuống → Microsoft Excel), xem kết quả kiểm tra, bấm "Nhập vào web". File bị xoá sau khi nhập hoặc huỷ, file bỏ dở tự xoá sau 1 giờ. Tên trong Sheet tự khớp với tên tài khoản nhân viên (thêm tên gọi khác trong `SyncBookingSheet::OWNER_ALIASES`). Máy chủ cần `scripts/deploy/php-forest.ini` để nhận file trên 2 MB.
 
+Mục **Dòng cần xử lý** gom vấn đề theo đợt: tiền chưa rõ, số clip cam kết chưa rõ, video chưa khớp. Bấm "Xác nhận đã đối chiếu" một lần cho cả đợt. Chỉ đợt đủ clip cam kết và đã ghi trả đúng bằng phí mới rời danh sách mặc định (chọn Phạm vi "Tất cả" để tra cứu). Dòng chưa ghép được vào đợt nằm ở nút "Dòng chưa ghép đợt".
+
+Ngày đăng khác tháng của tab là bình thường (hợp tác tháng 8, đăng tháng 9), không còn bị cảnh báo. Lệnh `php artisan booking:drop-month-warning [--dry-run]` bỏ riêng lý do này khỏi các dòng đã nhập trước đó, chạy lặp lại an toàn và sao lưu lý do cũ (`--restore=<file>` để trả lại).
+
 Dòng lệnh tương đương (--owners không bắt buộc):
 
 ```sh

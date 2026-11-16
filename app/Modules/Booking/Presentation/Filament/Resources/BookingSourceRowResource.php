@@ -8,9 +8,11 @@ use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Textarea;
+use Filament\Forms\Components\TextInput;
 use Filament\Infolists\Components\TextEntry;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
+use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Filters\TernaryFilter;
 use Filament\Tables\Table;
@@ -26,7 +28,10 @@ class BookingSourceRowResource extends Resource
 
     protected static ?string $navigationLabel = 'Dòng cần xử lý';
 
-    protected static ?string $pluralModelLabel = 'Dòng cần xử lý';
+    protected static ?string $pluralModelLabel = 'Dòng nguồn từ Sheet';
+
+    /** Reached from "Dòng cần xử lý" (grouped per booking), which is the menu entry. */
+    protected static bool $shouldRegisterNavigation = false;
 
     protected static bool $hasTitleCaseModelLabel = false;
 
@@ -35,18 +40,6 @@ class BookingSourceRowResource extends Resource
     protected static ?int $navigationSort = 4;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Hợp tác KOC';
-
-    public static function getNavigationBadge(): ?string
-    {
-        $count = BookingSourceRow::visibleTo(auth()->user())->needsReview()->count();
-
-        return $count ? (string) $count : null;
-    }
-
-    public static function getNavigationBadgeColor(): ?string
-    {
-        return 'warning';
-    }
 
     public static function table(Table $table): Table
     {
@@ -65,6 +58,11 @@ class BookingSourceRowResource extends Resource
                 'Phí' => 'Phí chưa rõ', 'ngày đăng' => 'Thiếu/sai ngày đăng', 'Link rút gọn' => 'Link rút gọn', 'ID KOC' => 'Thiếu/sai ID KOC',
                 'Video đã tồn tại' => 'Video trùng', 'Sheet đã sửa' => 'Sheet đã sửa sau khi nhập',
             ])->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $v) => $q->where('issues', 'like', '%'.$v.'%'))),
+            TernaryFilter::make('linked')->label('Ghép đợt')->placeholder('Tất cả')->trueLabel('Đã ghép vào đợt')->falseLabel('Chưa ghép được vào đợt')
+                ->queries(true: fn (Builder $query) => $query->whereNotNull('booking_id'), false: fn (Builder $query) => $query->whereNull('booking_id')),
+            Filter::make('booking')->schema([TextInput::make('code')->label('Mã đợt')])
+                ->query(fn (Builder $query, array $data) => $query->when($data['code'] ?? null, fn (Builder $q, string $code) => $q->whereHas('booking', fn (Builder $b) => $b->where('code', $code))))
+                ->indicateUsing(fn (array $data) => filled($data['code'] ?? null) ? 'Đợt '.$data['code'] : null),
             SelectFilter::make('sheet')->label('Tab / tháng')->options(fn () => BookingSourceRow::visibleTo(auth()->user())->distinct()->orderBy('sheet')->pluck('sheet', 'sheet')),
             SelectFilter::make('owner_id')->label('Nhân viên')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))->visible(fn () => auth()->user()->role !== 'staff'),
         ])->recordActions([
