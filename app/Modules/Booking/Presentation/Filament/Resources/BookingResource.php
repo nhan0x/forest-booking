@@ -103,7 +103,7 @@ class BookingResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('creator.name')->label('KOC')->searchable(['code'])->weight('medium')
+            TextColumn::make('creator.name')->label('KOC')->searchable(query: fn (Builder $query, string $search): Builder => $query->matchingSearch($search))->weight('medium')
                 ->description(fn (Booking $r) => '@'.$r->creator->tiktok_id.' · '.$r->code.' · '.$r->cooperation_month->format('m/Y')),
             TextColumn::make('owner.name')->label('Phụ trách')->visible(fn () => auth()->user()->role !== 'staff'),
             TextColumn::make('fee')->label('Phí')->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.').' đ')->placeholder('Chưa rõ')->description(fn (Booking $r) => match ($r->fee_type) {

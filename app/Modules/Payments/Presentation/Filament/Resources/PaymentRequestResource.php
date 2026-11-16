@@ -80,7 +80,7 @@ class PaymentRequestResource extends Resource
     {
         return $table->columns([
             TextColumn::make('created_at')->label('Ngày đề xuất')->date('d/m/Y')->sortable(),
-            TextColumn::make('booking.code')->label('Đợt')->searchable()->description(fn (PaymentRequest $r) => '@'.$r->booking->creator->tiktok_id.' · '.$r->booking->progress),
+            TextColumn::make('booking.code')->label('Đợt')->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('booking', fn (Builder $booking) => $booking->matchingSearch($search)))->description(fn (PaymentRequest $r) => '@'.$r->booking->creator->tiktok_id.' · '.$r->booking->progress),
             TextColumn::make('booking.owner.name')->label('Phụ trách'),
             TextColumn::make('amount')->label('Số tiền')->money('VND')->sortable(),
             TextColumn::make('payee')->label('Nhận tiền')->limit(40)->wrap()->placeholder('Chưa có'),

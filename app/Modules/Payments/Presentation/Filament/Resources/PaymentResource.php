@@ -54,7 +54,7 @@ class PaymentResource extends Resource
     {
         return $table->columns([
             TextColumn::make('booking.code')->label('Mã đợt')->searchable(),
-            TextColumn::make('booking.creator.name')->label('KOC')->searchable(),
+            TextColumn::make('booking.creator.name')->label('KOC')->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('booking', fn (Builder $booking) => $booking->matchingSearch($search))),
             TextColumn::make('booking.owner.name')->label('Phụ trách'),
             TextColumn::make('amount')->label('Số tiền')->money('VND')->sortable()->color(fn (Payment $r) => $r->kind === 'refund' ? 'danger' : null)
                 ->description(fn (Payment $r) => $r->kind === 'refund' ? 'KOC hoàn tiền' : ($r->payment_request_id ? 'Theo đề xuất #'.$r->payment_request_id : 'Chi trực tiếp')),

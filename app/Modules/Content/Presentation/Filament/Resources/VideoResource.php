@@ -56,7 +56,7 @@ class VideoResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('booking.creator.name')->label('KOC')->searchable()->description(fn (Video $r) => '@'.$r->booking->creator->tiktok_id),
+            TextColumn::make('booking.creator.name')->label('KOC')->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('booking', fn (Builder $booking) => $booking->matchingSearch($search)))->description(fn (Video $r) => '@'.$r->booking->creator->tiktok_id),
             TextColumn::make('booking.code')->label('Đợt hợp tác')->searchable(),
             TextColumn::make('booking.owner.name')->label('Phụ trách'),
             TextColumn::make('product.name')->label('Sản phẩm')->badge()->color('info')->description(fn (Video $r) => $r->product?->brand)->placeholder('Chưa rõ'),

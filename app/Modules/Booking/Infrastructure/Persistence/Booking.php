@@ -81,6 +81,18 @@ class Booking extends Model
         return $this->hasMany(BookingSourceRow::class);
     }
 
+    /**
+     * One search box for a booking: its code, the KOC's name, or the KOC's TikTok ID with or without "@".
+     */
+    public function scopeMatchingSearch(Builder $q, string $search): Builder
+    {
+        $term = trim($search);
+        $handle = mb_strtolower(ltrim($term, '@'));
+
+        return $q->where(fn (Builder $q) => $q->where('bookings.code', 'like', '%'.$term.'%')
+            ->orWhereHas('creator', fn (Builder $c) => $c->where('name', 'like', '%'.$term.'%')->orWhere('tiktok_id', 'like', '%'.$handle.'%')));
+    }
+
     public function scopeVisibleTo(Builder $q, User $user): Builder
     {
         return $user->role === 'staff' ? $q->where('owner_id', $user->id) : $q;
