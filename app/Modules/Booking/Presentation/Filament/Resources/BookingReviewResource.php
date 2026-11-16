@@ -89,7 +89,7 @@ class BookingReviewResource extends Resource
                 ->badge()->color(fn (string $state) => collect(app(SheetReview::class)::TASK_COLORS)->first(fn (string $color, string $prefix) => str_starts_with($state, $prefix)) ?? 'gray')
                 ->placeholder('Xong'),
             TextColumn::make('sheet')->label('Sheet ghi')
-                ->state(fn (Booking $r) => 'Phí: '.($r->sourceRows->pluck('source_fee')->filter()->first() ?: 'trống'))
+                ->state(fn (Booking $r) => 'Phí: '.($r->sourceRows->pluck('source_fee')->first(fn ($fee) => filled($fee)) ?: 'trống'))
                 ->description(fn (Booking $r) => $r->sourceRows->count().' dòng · '.$r->sourceRows->filter(fn (BookingSourceRow $row) => filled($row->source_url))->count().' link'.(filled($r->source_payment) ? ' · TT: '.$r->source_payment : '')),
         ])->filters([
             SelectFilter::make('owner_id')->label('Nhân viên')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))->visible(fn () => auth()->user()->role !== 'staff'),

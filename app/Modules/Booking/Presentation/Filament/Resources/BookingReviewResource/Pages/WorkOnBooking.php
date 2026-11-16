@@ -83,7 +83,7 @@ class WorkOnBooking extends Page
     {
         $booking = $this->booking();
         $feeOpen = $booking->fee === null || ($booking->fee_type === 'unknown' && $booking->fee !== 0) || ($booking->fee_type === 'clip' && $booking->videos->whereNull('clip_fee')->isNotEmpty());
-        $hint = SheetFeeHint::parse($booking->sourceRows->pluck('source_fee')->filter()->first());
+        $hint = SheetFeeHint::parse($booking->sourceRows->pluck('source_fee')->first(fn ($fee) => filled($fee)));
         $links = $booking->sourceRows->filter(fn (BookingSourceRow $row) => filled($row->source_url))->count();
         $hasOpenRows = $booking->sourceRows->contains(fn (BookingSourceRow $row) => SheetReview::isOpen($row));
 
