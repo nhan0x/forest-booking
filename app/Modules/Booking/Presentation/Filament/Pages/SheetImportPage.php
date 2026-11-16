@@ -32,6 +32,9 @@ class SheetImportPage extends Page
 
     protected static ?string $slug = 'sheet-import';
 
+    /** The company works on the web from December 2026; the Sheet tools stay reachable by URL but leave the menu. */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected string $view = 'filament.pages.sheet-import';
 
     #[Locked]

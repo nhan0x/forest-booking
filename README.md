@@ -60,6 +60,10 @@ php artisan serve --host=127.0.0.1 --port=8000
 
 Không cần Node để chạy giao diện này: dùng assets Filament đã biên dịch và public/css/forest.css. Trên máy hiện tại, `./php-local` thay cho `php` để dùng thư viện FreeType tương thích macOS; cấu hình local nằm trong .runtime và work, không dùng cho production.
 
+## Dừng dùng Google Sheet (từ tháng 12/2026)
+
+Công ty dùng web từ tháng 12/2026. `php artisan booking:purge-sheet-data` (chạy thử) / `--force` (xoá thật, sao lưu trước) xoá mọi đợt, video, dòng nguồn và nhật ký nhập từ Sheet. Giữ danh bạ KOC, sản phẩm, tài khoản và đợt tạo trên web. Lệnh tự dừng nếu đã có khoản chi/đề xuất chi gắn với đợt từ Sheet. "Nhập từ Sheet" và "Dòng cần xử lý" đã ẩn khỏi menu (vẫn mở được bằng đường dẫn nếu cần).
+
 ## Nhập lại từ Google Sheets
 
 Quản lý dùng trang **Hợp tác KOC → Nhập từ Sheet**: tải file .xlsx (Tệp → Tải xuống → Microsoft Excel), xem kết quả kiểm tra, bấm "Nhập vào web". File bị xoá sau khi nhập hoặc huỷ, file bỏ dở tự xoá sau 1 giờ. Tên trong Sheet tự khớp với tên tài khoản nhân viên (thêm tên gọi khác trong `SyncBookingSheet::OWNER_ALIASES`). Máy chủ cần `scripts/deploy/php-forest.ini` để nhận file trên 2 MB.

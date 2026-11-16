@@ -25,6 +25,9 @@ class BookingReviewResource extends Resource
 
     protected static ?string $slug = 'sheet-review';
 
+    /** The company works on the web from December 2026; the Sheet tools stay reachable by URL but leave the menu. */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $navigationLabel = 'Dòng cần xử lý';
 
     protected static ?string $modelLabel = 'đợt cần đối chiếu';
