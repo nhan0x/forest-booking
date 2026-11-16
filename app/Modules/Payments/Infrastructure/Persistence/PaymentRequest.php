@@ -14,6 +14,9 @@ class PaymentRequest extends Model
     /** @var array<string, string> */
     public const STATUSES = ['pending' => 'Chờ duyệt', 'approved' => 'Đã duyệt, chờ chuyển', 'paid' => 'Đã chuyển', 'rejected' => 'Từ chối'];
 
+    /** Accounting only sees requests the manager has approved (to transfer) and the ones already paid. */
+    public const FINANCE_STATUSES = ['approved', 'paid'];
+
     protected $guarded = [];
 
     protected function casts(): array
@@ -43,7 +46,8 @@ class PaymentRequest extends Model
 
     public function scopeVisibleTo(Builder $q, User $user): Builder
     {
-        return $q->whereHas('booking', fn ($b) => $b->visibleTo($user));
+        return $q->whereHas('booking', fn ($b) => $b->visibleTo($user))
+            ->when($user->role === 'finance', fn (Builder $q) => $q->whereIn('status', self::FINANCE_STATUSES));
     }
 
     public function scopeOpen(Builder $q): Builder

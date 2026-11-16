@@ -1,0 +1,76 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Payments\Infrastructure\Persistence\PaymentRequest;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class RolePermissionsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const PAGES = ['overview', 'tasks', 'bookings', 'videos', 'creators', 'payment-requests', 'payments', 'cost-report', 'video-sales', 'products', 'users', 'audit-logs'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed();
+    }
+
+    /**
+     * @param  list<string>  $allowed
+     */
+    private function assertOnlyOpens(string $role, array $allowed): void
+    {
+        $this->actingAs(User::where('role', $role)->firstOrFail());
+        foreach (self::PAGES as $page) {
+            $response = $this->get('/admin/'.$page);
+            in_array($page, $allowed, true)
+                ? $response->assertOk()
+                : $response->assertForbidden();
+        }
+        foreach (self::PAGES as $page) {
+            $menu = $this->get('/admin/'.$allowed[0])->getContent();
+            $this->assertSame(in_array($page, $allowed, true), str_contains($menu, 'href="'.url('/admin/'.$page).'"'), "{$role} menu link for {$page}");
+        }
+    }
+
+    public function test_staff_only_get_their_booking_work(): void
+    {
+        $this->assertOnlyOpens('staff', ['tasks', 'bookings', 'videos', 'creators', 'payment-requests']);
+    }
+
+    public function test_accounting_only_gets_payment_work(): void
+    {
+        $this->assertOnlyOpens('finance', ['payment-requests', 'payments']);
+    }
+
+    public function test_manager_keeps_everything(): void
+    {
+        $this->assertOnlyOpens('manager', self::PAGES);
+    }
+
+    public function test_accounting_sees_only_approved_or_paid_requests(): void
+    {
+        $booking = Booking::firstOrFail();
+        $requester = User::where('role', 'staff')->firstOrFail();
+        foreach (['pending', 'approved', 'paid', 'rejected'] as $status) {
+            DB::table('payment_requests')->insert(['booking_id' => $booking->id, 'requested_by' => $requester->id, 'amount' => 100000, 'payee' => 'KOC '.$status, 'status' => $status, 'created_at' => now(), 'updated_at' => now()]);
+        }
+        $finance = User::where('role', 'finance')->firstOrFail();
+        $this->assertEqualsCanonicalizing(['approved', 'paid'], PaymentRequest::visibleTo($finance)->where('payee', 'like', 'KOC %')->pluck('status')->all());
+        $this->assertFalse($finance->can('view', PaymentRequest::where('status', 'pending')->where('payee', 'KOC pending')->firstOrFail()));
+    }
+
+    public function test_each_role_lands_on_its_own_start_page(): void
+    {
+        foreach (['manager' => '/admin/overview', 'staff' => '/admin/tasks', 'finance' => '/admin/payment-requests'] as $role => $home) {
+            $this->actingAs(User::where('role', $role)->firstOrFail());
+            $this->assertStringEndsWith($home, filament()->getHomeUrl() ?? '');
+        }
+    }
+}

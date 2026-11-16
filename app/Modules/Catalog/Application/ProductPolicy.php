@@ -9,7 +9,7 @@ class ProductPolicy
 {
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, ['manager', 'finance'], true);
+        return $user->role === 'manager';
     }
 
     public function view(User $user, Product $record): bool

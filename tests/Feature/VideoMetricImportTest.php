@@ -6,12 +6,10 @@ use App\Models\User;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Reporting\Application\ImportVideoMetrics;
 use App\Modules\Reporting\Infrastructure\Persistence\VideoMetric;
-use App\Modules\Reporting\Presentation\Filament\Resources\VideoMetricResource\Pages\ListVideoMetrics;
 use App\Shared\Export\XlsxWriter;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class VideoMetricImportTest extends TestCase
@@ -73,15 +71,12 @@ class VideoMetricImportTest extends TestCase
         $this->assertSame(0, ImportVideoMetrics::money(''));
     }
 
-    public function test_staff_only_see_sales_of_their_own_clips(): void
+    public function test_only_the_manager_opens_video_sales(): void
     {
         app(ImportVideoMetrics::class)->handle($this->file(), 'gmv.xlsx', '2026-11-01', '2026-11-13');
-        $owner = $this->booked->booking->owner;
-        $other = User::where('role', 'staff')->whereKeyNot($owner->id)->firstOrFail();
-        foreach ([[$owner, 1], [$other, 0]] as [$user, $count]) {
+        foreach (['staff' => 403, 'finance' => 403, 'manager' => 200] as $role => $status) {
             $this->flushSession();
-            $this->actingAs($user);
-            Livewire::test(ListVideoMetrics::class)->assertCountTableRecords($count);
+            $this->actingAs(User::where('role', $role)->firstOrFail())->get('/admin/video-sales')->assertStatus($status);
         }
     }
 }

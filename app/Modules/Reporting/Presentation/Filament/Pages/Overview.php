@@ -17,6 +17,13 @@ class Overview extends Page
 
     protected static ?string $slug = 'overview';
 
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        return $user?->role === 'manager';
+    }
+
     protected string $view = 'filament.pages.overview';
 
     public string $month = '';

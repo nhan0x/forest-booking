@@ -9,12 +9,12 @@ class VideoPolicy
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        return in_array($user->role, ['manager', 'staff'], true);
     }
 
     public function view(User $user, Video $record): bool
     {
-        return $user->role !== 'staff' || $record->booking->owner_id === $user->id;
+        return $user->role === 'manager' || ($user->role === 'staff' && $record->booking->owner_id === $user->id);
     }
 
     public function create(User $user): bool

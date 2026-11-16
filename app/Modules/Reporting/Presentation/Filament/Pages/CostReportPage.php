@@ -21,6 +21,13 @@ class CostReportPage extends Page
 
     protected static ?string $slug = 'cost-report';
 
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        return $user?->role === 'manager';
+    }
+
     protected string $view = 'filament.pages.cost-report';
 
     public string $from = '';

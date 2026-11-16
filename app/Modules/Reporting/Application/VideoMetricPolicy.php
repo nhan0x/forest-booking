@@ -9,12 +9,12 @@ class VideoMetricPolicy
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        return $user->role === 'manager';
     }
 
     public function view(User $user, VideoMetric $record): bool
     {
-        return $user->role !== 'staff' || $record->video?->booking?->owner_id === $user->id;
+        return $user->role === 'manager';
     }
 
     public function create(User $user): bool

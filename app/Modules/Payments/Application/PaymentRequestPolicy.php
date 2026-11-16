@@ -14,7 +14,12 @@ class PaymentRequestPolicy
 
     public function view(User $user, PaymentRequest $record): bool
     {
-        return $user->role !== 'staff' || $record->booking->owner_id === $user->id;
+        return match ($user->role) {
+            'manager' => true,
+            'staff' => $record->booking->owner_id === $user->id,
+            'finance' => in_array($record->status, PaymentRequest::FINANCE_STATUSES, true),
+            default => false,
+        };
     }
 
     public function create(User $user): bool

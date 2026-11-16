@@ -64,9 +64,9 @@ class ProductCatalogTest extends TestCase
         $this->assertSame($serum->id, $video->fresh()->product_id);
     }
 
-    public function test_only_manager_and_finance_open_the_catalog_and_duplicate_names_per_brand_are_refused(): void
+    public function test_only_manager_opens_the_catalog_and_duplicate_names_per_brand_are_refused(): void
     {
-        foreach (['manager' => 200, 'finance' => 200, 'staff' => 403] as $role => $status) {
+        foreach (['manager' => 200, 'finance' => 403, 'staff' => 403] as $role => $status) {
             $this->flushSession();
             $this->actingAs(User::where('role', $role)->firstOrFail())->get('/admin/products')->assertStatus($status);
         }

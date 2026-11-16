@@ -45,7 +45,7 @@ class TasksPageTest extends TestCase
         $this->assertSame($before['overdue'] - 1, $this->totals($thao)['overdue']);
     }
 
-    public function test_staff_only_see_their_own_tasks_and_page_renders_for_everyone(): void
+    public function test_staff_only_see_their_own_tasks_and_accounting_has_no_task_page(): void
     {
         $thao = User::where('email', 'thao@forest.test')->firstOrFail();
         $other = Booking::where('owner_id', '!=', $thao->id)->where('status', 'active')->firstOrFail();
@@ -55,9 +55,11 @@ class TasksPageTest extends TestCase
         $this->assertSame($this->totals($manager, $other->owner_id)['overdue'], Booking::where('owner_id', $other->owner_id)->overdue()->count());
         $this->assertSame(Booking::where('owner_id', $thao->id)->overdue()->count(), $this->totals($thao)['overdue']);
 
-        foreach (['manager', 'staff', 'finance'] as $role) {
+        foreach (['manager', 'staff'] as $role) {
             $this->flushSession();
             $this->actingAs(User::where('role', $role)->firstOrFail())->get('/admin/tasks')->assertOk()->assertSee('Quá hạn air');
         }
+        $this->flushSession();
+        $this->actingAs(User::where('role', 'finance')->firstOrFail())->get('/admin/tasks')->assertForbidden();
     }
 }

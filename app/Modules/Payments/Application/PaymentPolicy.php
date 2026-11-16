@@ -7,14 +7,15 @@ use App\Modules\Payments\Infrastructure\Persistence\Payment;
 
 class PaymentPolicy
 {
+    /** Staff follow money through their own payment requests; the ledger is for the manager and accounting. */
     public function viewAny(User $user): bool
     {
-        return true;
+        return in_array($user->role, ['manager', 'finance'], true);
     }
 
     public function view(User $user, Payment $record): bool
     {
-        return $user->role !== 'staff' || $record->booking->owner_id === $user->id;
+        return in_array($user->role, ['manager', 'finance'], true);
     }
 
     public function create(User $user): bool

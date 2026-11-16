@@ -43,9 +43,9 @@ class AuditLogTest extends TestCase
         $this->assertSame(['Trạng thái: Chờ duyệt → Đã duyệt'], $lines);
     }
 
-    public function test_only_manager_and_finance_can_open_audit_log(): void
+    public function test_only_manager_can_open_audit_log(): void
     {
-        foreach (['manager' => 200, 'finance' => 200, 'staff' => 403] as $role => $status) {
+        foreach (['manager' => 200, 'finance' => 403, 'staff' => 403] as $role => $status) {
             $this->flushSession();
             $this->actingAs(User::where('role', $role)->firstOrFail());
             $this->get('/admin/audit-logs')->assertStatus($status);

@@ -9,12 +9,12 @@ class CreatorPolicy
 {
     public function viewAny(User $user): bool
     {
-        return true;
+        return in_array($user->role, ['manager', 'staff'], true);
     }
 
     public function view(User $user, Creator $record): bool
     {
-        return $user->role !== 'staff' || $record->created_by === $user->id || $record->bookings()->where('owner_id', $user->id)->exists();
+        return $user->role === 'manager' || $user->role === 'staff' && ($record->created_by === $user->id || $record->bookings()->where('owner_id', $user->id)->exists());
     }
 
     public function create(User $user): bool

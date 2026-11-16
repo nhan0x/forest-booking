@@ -17,6 +17,13 @@ class Tasks extends Page
 
     protected static ?string $slug = 'tasks';
 
+    public static function canAccess(): bool
+    {
+        $user = auth()->user();
+
+        return in_array($user?->role, ['manager', 'staff'], true);
+    }
+
     protected string $view = 'filament.pages.tasks';
 
     public string $owner = '';
