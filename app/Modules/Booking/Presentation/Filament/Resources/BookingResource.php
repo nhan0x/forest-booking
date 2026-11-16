@@ -4,6 +4,7 @@ namespace App\Modules\Booking\Presentation\Filament\Resources;
 
 use App\Models\User;
 use App\Modules\Booking\Application\FindBookingConflicts;
+use App\Modules\Booking\Application\RebookBooking;
 use App\Modules\Booking\Application\SaveBooking;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
@@ -73,7 +74,7 @@ class BookingResource extends Resource
                     ])
                     ->createOptionModalHeading('Thêm KOC mới')
                     ->createOptionUsing(fn (array $data) => Creator::create([...$data, 'tiktok_id' => strtolower(ltrim($data['tiktok_id'], '@')), 'created_by' => auth()->id()])->getKey())
-                    ->helperText(fn (Get $get, ?Booking $record) => implode(' ', static::conflictWarnings($get, $record)) ?: 'Gõ ID TikTok để tìm. KOC mới: bấm dấu + bên cạnh.'),
+                    ->helperText(fn (Get $get, ?Booking $record) => implode(' ', static::conflictWarnings($get, $record)) ?: (app(RebookBooking::class)->history($get('creator_id') ? (int) $get('creator_id') : null, $record?->id) ?? 'Gõ ID TikTok để tìm. KOC mới: bấm dấu + bên cạnh.')),
                 Checkbox::make('acknowledge_conflict')->label('Đã trao đổi với người đang book / quản lý, vẫn book')->visible(fn (Get $get, ?Booking $record) => static::conflictWarnings($get, $record) !== [])->dehydrated()->columnSpanFull(),
                 Select::make('owner_id')->label('Người phụ trách')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))->required()->live()->visible(fn () => auth()->user()->role !== 'staff'),
                 TextInput::make('cooperation_month')->label('Tháng hợp tác')->type('month')->required()->live(onBlur: true)
@@ -142,6 +143,9 @@ class BookingResource extends Resource
                         RepeatableEntry::make('videos')->label('Các video của đợt')->schema([TextEntry::make('product.label')->label('Sản phẩm')->placeholder('Chưa rõ'), TextEntry::make('published_at')->label('Ngày đăng')->date('d/m/Y'), TextEntry::make('url')->label('Link')->url(fn ($record) => $record->url)->openUrlInNewTab()->limit(45), TextEntry::make('ads_code')->label('Mã ads')->placeholder('Cần xin mã')])->columns(2),
                         RepeatableEntry::make('payments')->label('Lịch sử thanh toán')->schema([TextEntry::make('paid_at')->label('Ngày trả')->date('d/m/Y'), TextEntry::make('amount')->label('Số tiền')->money('VND'), TextEntry::make('reference')->label('Mã giao dịch')])->columns(3),
                     ]),
+                    Action::make('rebook')->label('Book lại KOC này')->icon('heroicon-o-arrow-path')
+                        ->visible(fn () => Gate::allows('create', Booking::class))
+                        ->url(fn (Booking $r) => static::getUrl(parameters: ['action' => 'create', 'actionArguments' => ['from' => $r->id]])),
                     EditAction::make()->label('Sửa')->using(fn (Booking $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data, $record))),
                 ])->tooltip('Xem / sửa'),
             ])->recordAction('view')->recordClasses(fn (Booking $record) => $record->is_overdue ? 'forest-overdue-row' : ($record->needs_reminder ? 'forest-reminder-row' : null))->defaultSort('id', 'desc')->poll('15s')->emptyStateHeading('Chưa có đợt hợp tác')->striped();

@@ -2,6 +2,7 @@
 
 namespace App\Modules\Booking\Presentation\Filament\Resources\BookingResource\Pages;
 
+use App\Modules\Booking\Application\RebookBooking;
 use App\Modules\Booking\Application\SaveBooking;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
@@ -21,7 +22,10 @@ class ManageBookings extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Thêm hợp tác')->modalHeading('Thêm hợp tác mới')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data)))];
+        return [CreateAction::make()->label('Thêm hợp tác')
+            ->modalHeading(fn (array $arguments) => filled($arguments['from'] ?? $arguments['creator'] ?? null) ? 'Book lại KOC · kiểm tra rồi lưu' : 'Thêm hợp tác mới')
+            ->fillForm(fn (array $arguments) => app(RebookBooking::class)->prefill(auth()->user(), $arguments['from'] ?? null, $arguments['creator'] ?? null))
+            ->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data)))];
     }
 
     /**

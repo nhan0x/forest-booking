@@ -3,8 +3,11 @@
 namespace App\Modules\Creators\Presentation\Filament\Resources;
 
 use App\Modules\Booking\Domain\BookingStage;
+use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
 use App\Modules\Creators\Application\CreatorHistory;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
+use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Select;
@@ -18,6 +21,7 @@ use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
+use Illuminate\Support\Facades\Gate;
 
 class CreatorResource extends Resource
 {
@@ -85,6 +89,9 @@ class CreatorResource extends Resource
                     TextEntry::make('payment_status')->label('Thanh toán'),
                 ])->columns(4),
             ]),
+            Action::make('rebook')->label('Book KOC này')->icon('heroicon-o-arrow-path')->color('primary')
+                ->visible(fn () => Gate::allows('create', Booking::class))
+                ->url(fn (Creator $r) => BookingResource::getUrl(parameters: ['action' => 'create', 'actionArguments' => ['creator' => $r->id]])),
             EditAction::make()->label('Sửa'),
         ])->defaultSort('id', 'desc')->striped();
     }
