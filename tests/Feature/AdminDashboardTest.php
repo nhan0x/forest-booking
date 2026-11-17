@@ -138,4 +138,14 @@ class AdminDashboardTest extends TestCase
         $this->app->detectEnvironment(fn () => 'production');
         $this->assertFalse(Overview::canCompareLayouts());
     }
+
+    public function test_viewing_one_person_shows_a_clear_way_back_to_the_whole_team(): void
+    {
+        $this->actingAs($this->manager);
+
+        Livewire::test(Overview::class)->assertDontSee('Quay lại xem cả đội')
+            ->call('$set', 'owner', (string) $this->staff->id)
+            ->assertSee('Đang xem trang riêng của')->assertSee('Thu An')->assertSee('Quay lại xem cả đội')
+            ->call('$set', 'owner', '')->assertDontSee('Quay lại xem cả đội');
+    }
 }

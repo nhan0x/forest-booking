@@ -53,7 +53,7 @@ class AdminPanelProvider extends PanelProvider
                 'finance' => PaymentRequestResource::getUrl(),
                 default => Overview::getUrl(),
             })
-            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=13">'))
+            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=14">'))
             ->renderHook('panels::auth.login.form.after', fn () => view('filament.demo-notice'))
             ->renderHook('panels::body.start', fn () => app()->environment('staging') ? new HtmlString('<div class="forest-staging-bar">BẢN THỬ NGHIỆM (STAGING) · Dữ liệu giả lập · Mọi thay đổi ở đây không ảnh hưởng web thật</div>') : '')
             ->colors([

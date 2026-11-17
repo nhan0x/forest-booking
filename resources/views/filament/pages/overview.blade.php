@@ -26,7 +26,7 @@
   </div>
  </div>
  @if($focused)
- <div class="forest-focus-bar" role="status"><span class="forest-avatar">{{ mb_substr($focused->name,0,1) }}</span><div><b>Đang xem riêng {{ $focused->name }}</b><p>Mọi số liệu trên trang chỉ tính các đợt của nhân viên này.</p></div><button type="button" class="forest-text-link" wire:click="$set('owner', '')">← Xem cả đội</button></div>
+ <div class="forest-focus-bar" role="status"><span class="forest-avatar">{{ mb_substr($focused->name,0,1) }}</span><div><small>Đang xem trang riêng của</small><b>{{ $focused->name }}</b><p>Mọi số liệu bên dưới chỉ tính các đợt của nhân viên này, không phải cả đội.</p></div><button type="button" class="forest-back-btn" wire:click="$set('owner', '')" x-on:click="window.scrollTo({top: 0, behavior: 'smooth'})">← Quay lại xem cả đội</button></div>
  @endif
 
  {{-- 2. What needs a decision now --}}
@@ -95,7 +95,7 @@
     <div class="forest-filters"><label>Ngày <input aria-label="Chọn ngày" type="date" wire:model.live="day" max="{{ today()->toDateString() }}"></label></div></div>
    <div class="forest-table-scroll"><table><thead><tr><th>Nhân viên</th><th>Chốt mới</th><th>Đã đăng</th><th>Clip</th><th>Đang nợ KOC <small class="forest-muted">(mọi tháng)</small></th></tr></thead><tbody>
     @forelse($d['today']['rows'] as $row)
-    <tr><td><button type="button" class="forest-person" wire:click="$set('owner', '{{ $row['id'] }}')" title="Xem riêng {{ $row['name'] }}"><span class="forest-avatar">{{ mb_substr($row['name'],0,1) }}</span><b>{{ $row['name'] }}</b></button></td>
+    <tr><td><button type="button" class="forest-person" x-on:click="window.scrollTo({top: 0, behavior: 'smooth'})" wire:click="$set('owner', '{{ $row['id'] }}')" title="Xem riêng {{ $row['name'] }}"><span class="forest-avatar">{{ mb_substr($row['name'],0,1) }}</span><b>{{ $row['name'] }}</b></button></td>
      <td><b class="{{ $row['booked'] ? 'forest-good' : 'forest-muted' }}">{{ $row['booked'] }}</b> KOC</td><td><b class="{{ $row['posted'] ? 'forest-good' : 'forest-muted' }}">{{ $row['posted'] }}</b> KOC</td><td>{{ $row['clips'] }}</td>
      <td><b>{{ $money($row['owed']) }}</b>@if($row['upcoming'])<small class="forest-muted"> · +{{ $money($row['upcoming']) }} khi đăng đủ</small>@endif @if($row['unknown_fee'])<small class="forest-warn"> · {{ $row['unknown_fee'] }} chưa rõ phí</small>@endif</td></tr>
     @empty
@@ -160,7 +160,7 @@
   <div class="forest-card-heading"><div><h2>Hiệu quả từng nhân viên · tháng {{ $monthLabel }}</h2><p>Bấm tên để xem riêng người đó. Đợt tính theo tháng hợp tác, clip theo ngày đăng.</p></div><a class="forest-text-link" href="{{ \App\Modules\Reporting\Presentation\Filament\Pages\CostReportPage::getUrl() }}">Chi phí & hiệu quả chi tiết ›</a></div>
   <div class="forest-table-scroll"><table><thead><tr><th>Nhân viên</th><th>Đợt mới</th><th>Có phí / Freecast / Chưa rõ</th><th>KOC đã đăng</th><th>Clip</th><th>Phí đợt tháng {{ $monthLabel }}</th><th>Còn nợ đợt tháng {{ $monthLabel }}</th>@if($d['money']['gmv'])<th>GMV</th><th>ROAS</th>@endif</tr></thead><tbody>
    @forelse($d['staff'] as $m)
-   <tr><td><button type="button" class="forest-person" wire:click="$set('owner', '{{ $m['id'] }}')" title="Xem riêng {{ $m['name'] }}"><span class="forest-avatar">{{ mb_substr($m['name'],0,1) }}</span><b>{{ $m['name'] }}</b></button></td>
+   <tr><td><button type="button" class="forest-person" x-on:click="window.scrollTo({top: 0, behavior: 'smooth'})" wire:click="$set('owner', '{{ $m['id'] }}')" title="Xem riêng {{ $m['name'] }}"><span class="forest-avatar">{{ mb_substr($m['name'],0,1) }}</span><b>{{ $m['name'] }}</b></button></td>
     <td><b>{{ $m['cast'] + $m['free'] + $m['unknown'] }}</b></td><td>{{ $m['cast'] }} / {{ $m['free'] }} / <span class="{{ $m['unknown'] ? 'forest-warn' : '' }}">{{ $m['unknown'] }}</span></td>
     <td>{{ $m['koc'] }}</td><td><span class="forest-count-pill">{{ $m['clips'] }} clip</span></td><td>{{ $money($m['cost']) }}</td><td><b>{{ $money($m['balance']) }}</b></td>
     @if($d['money']['gmv'])<td>{{ $money($m['gmv']) }}</td><td>{{ $m['roas'] !== null ? number_format($m['roas'],2,',','.') : '—' }}</td>@endif</tr>
