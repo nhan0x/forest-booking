@@ -37,6 +37,7 @@ class UserResource extends Resource
     {
         return $schema->components([
             TextInput::make('name')->label('Họ tên')->required()->maxLength(255),
+            TextInput::make('zalo_name')->label('Tên Zalo (tên dùng nhắn KOC)')->maxLength(255)->helperText('Tên nhân viên dùng khi liên lạc với KOC trên Zalo, nếu khác họ tên thật. Hồ sơ KOC hiện kèm tên này để biết ai là ai.'),
             TextInput::make('email')->label('Email đăng nhập')->email()->required()->unique(ignoreRecord: true)->maxLength(255),
             Select::make('role')->label('Quyền truy cập')->options(['manager' => 'Quản lý (admin)', 'staff' => 'Nhân viên', 'finance' => 'Kế toán'])->default('staff')->required()->in(['manager', 'staff', 'finance'])->helperText('Nhân viên chỉ quản lý booking và clip được phân công.'),
             Toggle::make('is_active')->label('Cho phép đăng nhập')->default(true)->helperText('Tắt để khóa truy cập khi nhân viên nghỉ việc.'),
@@ -48,6 +49,7 @@ class UserResource extends Resource
     {
         return $table->columns([
             TextColumn::make('name')->label('Họ tên')->searchable(),
+            TextColumn::make('zalo_name')->label('Tên Zalo')->placeholder('—')->searchable(),
             TextColumn::make('email')->label('Email đăng nhập')->searchable(),
             TextColumn::make('role')->label('Quyền')->formatStateUsing(fn (string $state): string => ['manager' => 'Quản lý (admin)', 'staff' => 'Nhân viên', 'finance' => 'Kế toán'][$state] ?? $state)->badge(),
             IconColumn::make('is_active')->label('Đang hoạt động')->boolean(),

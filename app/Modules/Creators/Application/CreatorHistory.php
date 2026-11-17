@@ -29,7 +29,7 @@ final class CreatorHistory
         return [
             'bookings' => $bookings->count(),
             'clips' => $bookings->sum(fn (Booking $b) => $b->videos->count()),
-            'owners' => $bookings->pluck('owner.name')->unique()->implode(', '),
+            'owners' => $bookings->pluck('owner.display_name')->unique()->implode(', '),
             'last_month' => $bookings->max('cooperation_month')?->format('m/Y'),
             'fees' => $fees->isEmpty() ? 'Chưa rõ' : $fees->implode(' · '),
             'paid' => (int) $bookings->sum('paid'),

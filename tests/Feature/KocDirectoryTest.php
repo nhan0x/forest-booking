@@ -66,10 +66,27 @@ class KocDirectoryTest extends TestCase
         $other = User::factory()->create(['role' => 'staff', 'name' => 'Thu An']);
         $this->actingAs($manager);
         Livewire::test(ManageCreators::class)
-            ->assertTableColumnStateSet('owner.name', 'Gia Trang', $koc)
+            ->assertTableColumnStateSet('owner.display_name', 'Gia Trang', $koc)
             ->filterTable('owner_id', $staff->id)->assertCanSeeTableRecords([$koc])
             ->callTableAction('edit', $koc, ['owner_id' => $other->id])->assertHasNoTableActionErrors();
         $this->assertSame($other->id, $koc->fresh()->owner_id);
         $this->assertTrue($other->can('update', $koc->fresh()), 'The owner can edit their KOC');
+    }
+
+    public function test_owner_is_shown_with_real_name_and_zalo_name(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $trang = User::factory()->create(['role' => 'staff', 'name' => 'Gia Trang ', 'zalo_name' => 'Minh Ngân']);
+        $an = User::factory()->create(['role' => 'staff', 'name' => 'Thu An', 'zalo_name' => null]);
+        $this->assertSame('Gia Trang (Zalo: Minh Ngân)', $trang->display_name);
+        $this->assertSame('Thu An', $an->display_name);
+
+        $koc = Creator::create(['name' => 'Mai', 'tiktok_id' => 'mai.koc', 'owner_id' => $trang->id]);
+        $other = Creator::create(['name' => 'Lan', 'tiktok_id' => 'lan.koc', 'owner_id' => $an->id]);
+        $this->actingAs(User::factory()->create(['role' => 'manager']));
+        Livewire::test(ManageCreators::class)
+            ->assertTableColumnStateSet('owner.display_name', 'Gia Trang (Zalo: Minh Ngân)', $koc)
+            ->searchTable('Minh Ngân')->assertCanSeeTableRecords([$koc])->assertCanNotSeeTableRecords([$other])
+            ->mountTableAction('view', $koc)->assertSee('Gia Trang (Zalo: Minh Ngân)');
     }
 }
