@@ -125,6 +125,22 @@ class Booking extends Model
         return $this->due === null ? null : max(0, $this->due - $this->paid);
     }
 
+    /**
+     * Money still to come if the KOC posts every promised clip: per-clip bookings only (a batch fee is already owed in full).
+     * Null when the fee or the commitment is unknown.
+     */
+    public function getUpcomingAttribute(): ?int
+    {
+        if ($this->fee_type !== 'clip') {
+            return $this->fee === null ? null : 0;
+        }
+        if ($this->fee === null || $this->promised_clips === null) {
+            return null;
+        }
+
+        return max(0, $this->promised_clips - $this->videos->count()) * $this->fee;
+    }
+
     public function getPaymentStatusAttribute(): string
     {
         if ($this->source_payment && ! $this->paid) {

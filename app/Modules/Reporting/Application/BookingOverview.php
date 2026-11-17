@@ -34,13 +34,14 @@ final class BookingOverview
                 'clips' => $posted->count(),
                 'owed' => (int) $mine->sum(fn (Booking $b) => $b->balance ?? 0),
                 'unknown_fee' => $mine->filter(fn (Booking $b) => $b->due === null)->count(),
+                'upcoming' => (int) $mine->sum(fn (Booking $b) => $b->upcoming ?? 0),
             ];
         })->values();
 
         return [
             'date' => $day->toDateString(),
             'rows' => $rows,
-            'total' => collect(['booked', 'posted', 'clips', 'owed', 'unknown_fee'])->mapWithKeys(fn (string $k) => [$k => (int) $rows->sum($k)])->all(),
+            'total' => collect(['booked', 'posted', 'clips', 'owed', 'unknown_fee', 'upcoming'])->mapWithKeys(fn (string $k) => [$k => (int) $rows->sum($k)])->all(),
         ];
     }
 

@@ -44,6 +44,7 @@ final class AdminDashboard
             ],
             'compare' => $this->samePeriod($viewer, $start, $owner),
             'money' => $money,
+            'debt' => $this->debt($viewer, $owner),
             'pipeline' => $this->pipeline($report['bookings']),
             'topKoc' => $this->topKoc($report['videos']),
             'report' => $report,
@@ -90,6 +91,24 @@ final class AdminDashboard
             'now' => ['from' => $start, 'to' => $end],
             'before' => ['from' => $prevStart, 'to' => $prevEnd],
             'rows' => collect($labels)->map(fn (array $l, string $k) => ['key' => $k, 'label' => $l[0], 'hint' => $l[1], 'now' => $now[$k], 'before' => $before[$k]])->values()->all(),
+        ];
+    }
+
+    /**
+     * What is owed to KOC right now across every running booking (any month), and what per-clip bookings will add
+     * once the promised clips are posted. Unknown fees are counted, never guessed.
+     *
+     * @return array{owed: int, upcoming: int, unknown: int, bookings: int}
+     */
+    private function debt(User $viewer, ?int $owner): array
+    {
+        $bookings = Booking::visibleTo($viewer)->where('status', 'active')->when($owner, fn ($q) => $q->where('owner_id', $owner))->with(['videos', 'payments'])->get();
+
+        return [
+            'owed' => (int) $bookings->sum(fn (Booking $b) => $b->balance ?? 0),
+            'upcoming' => (int) $bookings->sum(fn (Booking $b) => $b->upcoming ?? 0),
+            'unknown' => $bookings->filter(fn (Booking $b) => $b->due === null || $b->upcoming === null)->count(),
+            'bookings' => $bookings->count(),
         ];
     }
 

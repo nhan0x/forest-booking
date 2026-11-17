@@ -40,7 +40,7 @@ class AdminDashboardTest extends TestCase
     private function clips(Booking $booking, int $count, string $date): void
     {
         for ($i = 0; $i < $count; $i++) {
-            DB::table('videos')->insert(['booking_id' => $booking->id, 'video_key' => $booking->id.'-'.$i.'-'.$date, 'url' => 'https://www.tiktok.com/@x/video/'.$booking->id.$i.str_replace('-', '', $date), 'published_at' => $date, 'created_at' => now(), 'updated_at' => now()]);
+            DB::table('videos')->insert(['booking_id' => $booking->id, 'video_key' => $booking->id.'-'.$i.'-'.$date, 'url' => 'https://www.tiktok.com/@x/video/'.$booking->id.$i.str_replace('-', '', $date), 'published_at' => $date, 'clip_fee' => $booking->fee_type === 'clip' ? $booking->fee : null, 'created_at' => now(), 'updated_at' => now()]);
         }
         $booking->load('videos', 'payments')->refreshStage();
     }
@@ -110,6 +110,26 @@ class AdminDashboardTest extends TestCase
 
         $past = app(AdminDashboard::class)->build($this->manager, '2026-10')['compare'];
         $this->assertSame(['2026-10-31', '2026-09-30'], [$past['now']['to']->toDateString(), $past['before']['to']->toDateString()], 'A finished month compares whole months');
+    }
+
+    public function test_debt_counts_every_running_booking_and_what_per_clip_bookings_will_add(): void
+    {
+        $this->booking('sept.batch', today()->subMonthsNoOverflow(2)->format('Y-m'), ['fee' => 150000]);
+        $perClip = $this->booking('clip.koc', today()->format('Y-m'), ['fee' => 100000, 'fee_type' => 'clip', 'promised_clips' => 3]);
+        $this->clips($perClip, 1, today()->toDateString());
+        $this->booking('free.koc', today()->format('Y-m'), ['fee' => 0]);
+        $this->booking('nofee.koc', today()->format('Y-m'), ['fee' => null]);
+
+        $d = app(AdminDashboard::class)->build($this->manager, today()->format('Y-m'));
+        $this->assertSame(['owed' => 250000, 'upcoming' => 200000, 'unknown' => 1, 'bookings' => 4], $d['debt'], 'Batch 150k + 1 clip of 100k now; 2 more clips later');
+        $this->assertSame(100000, $d['money']['balance'], 'This month alone');
+        $row = collect($d['today']['rows'])->firstWhere('name', 'Thu An');
+        $this->assertSame([250000, 200000], [$row['owed'], $row['upcoming']]);
+
+        $this->actingAs($this->manager);
+        Livewire::test(Overview::class)->assertSee('Công nợ KOC')->assertSee('Đang nợ KOC')->assertSee('250.000đ')->assertSee('+200.000đ')->assertSee('450.000đ')
+            ->assertSee('Riêng các đợt tháng '.today()->format('m/Y'))
+            ->call('$set', 'variant', 'a')->assertSee('Công nợ KOC')->assertSee('450.000đ');
     }
 
     public function test_layout_switch_is_never_shown_in_production(): void
