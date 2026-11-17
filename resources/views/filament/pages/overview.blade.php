@@ -44,6 +44,43 @@
  </section>
 
  {{-- 3. The month in numbers --}}
+ @if(\App\Modules\Reporting\Presentation\Filament\Pages\Overview::canCompareLayouts())
+ <div class="forest-variant-switch" role="group" aria-label="So sánh giao diện"><span>Bản thử: chọn kiểu hiển thị</span>
+  <button type="button" wire:click="$set('variant', 'a')" class="{{ $variant === 'a' ? 'is-on' : '' }}">Kiểu A · thẻ số</button>
+  <button type="button" wire:click="$set('variant', 'b')" class="{{ $variant === 'b' ? 'is-on' : '' }}">Kiểu B · bảng so sánh</button>
+ </div>
+ @endif
+ @if($variant === 'b')
+ @php($c = $d['compare'])
+ @php($range = fn ($p) => $p['from']->format('j/n').' – '.$p['to']->format('j/n'))
+ <section aria-labelledby="h-month" class="forest-month-b">
+  <h2 id="h-month" class="forest-section-title">Tháng {{ $monthLabel }} so với cùng kỳ tháng trước</h2>
+  <div class="forest-month-grid">
+   <div class="forest-card forest-team forest-compare">
+    <div class="forest-card-heading"><div><h2>Từ {{ $range($c['now']) }} so với {{ $range($c['before']) }}</h2><p>So cùng số ngày, để đầu tháng không bị so với cả tháng trước.</p></div></div>
+    <div class="forest-table-scroll"><table><thead><tr><th>Chỉ số</th><th class="num">{{ $range($c['now']) }}</th><th class="num">{{ $range($c['before']) }}</th><th>Thay đổi</th></tr></thead><tbody>
+     @foreach($c['rows'] as $row)
+     @php($diff = $row['now'] - $row['before'])
+     <tr><td><b>{{ $row['label'] }}</b><br><small class="forest-muted">{{ $row['hint'] }}</small></td>
+      <td class="num"><strong class="forest-big">{{ number_format($row['now'],0,',','.') }}</strong></td>
+      <td class="num forest-muted">{{ number_format($row['before'],0,',','.') }}</td>
+      <td>@if($diff > 0)<span class="forest-delta is-up">Tăng {{ number_format($diff,0,',','.') }}</span>@elseif($diff < 0)<span class="forest-delta is-down">Giảm {{ number_format(abs($diff),0,',','.') }}</span>@else<span class="forest-delta is-flat">Không đổi</span>@endif</td></tr>
+     @endforeach
+    </tbody></table></div>
+   </div>
+   <div class="forest-card forest-money-b">
+    <div class="forest-card-heading"><div><h2>Tiền booking tháng {{ $monthLabel }}</h2><p>Các đợt có tháng hợp tác {{ $monthLabel }}</p></div></div>
+    <dl>
+     <div><dt>Tổng phí đã chốt</dt><dd>{{ $money($d['money']['cost']) }}</dd></div>
+     <div><dt>Đã trả KOC</dt><dd>{{ $money($d['money']['paid']) }}</dd></div>
+     <div class="is-main"><dt>Còn phải trả</dt><dd>{{ $money($d['money']['balance']) }}</dd></div>
+     @if($d['money']['unknown'])<div><dt>Chưa rõ phí (chưa cộng)</dt><dd>{{ $d['money']['unknown'] }} đợt</dd></div>@endif
+     @if($d['money']['gmv'])<div><dt>GMV · ROAS</dt><dd>{{ $money($d['money']['gmv']) }} · {{ $d['money']['roas'] !== null ? number_format($d['money']['roas'],2,',','.') : '—' }}</dd></div>@endif
+    </dl>
+   </div>
+  </div>
+ </section>
+ @else
  <section aria-labelledby="h-month">
   <h2 id="h-month" class="forest-section-title">Tháng {{ $monthLabel }}</h2>
   <div class="forest-kpis">
@@ -62,6 +99,8 @@
   <div class="forest-gmv-strip"><span>GMV từ clip đã book: <b>{{ $money($d['money']['gmv']) }}</b></span><span>ROAS (GMV ÷ phí): <b>{{ $d['money']['roas'] !== null ? number_format($d['money']['roas'],2,',','.') : '—' }}</b></span><a class="forest-text-link" href="{{ \App\Modules\Reporting\Presentation\Filament\Pages\CostReportPage::getUrl() }}">Xem chi phí & hiệu quả ›</a></div>
   @endif
  </section>
+
+ @endif
 
  {{-- 4. Today per staff + where bookings stand --}}
  <div class="forest-middle">

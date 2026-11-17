@@ -80,10 +80,42 @@ class AdminDashboardTest extends TestCase
         Livewire::test(Overview::class)
             ->assertSee('Chào Quản lý')
             ->assertSee('Cần xử lý')->assertSee('Đề xuất chi chờ duyệt')->assertSee('Quá hạn air')
-            ->assertSee('Đợt hợp tác mới')->assertSee('▲ 1 so với tháng trước (0)')
+            ->assertSee('so với cùng kỳ tháng trước')->assertSee('Đợt chốt mới')->assertSee('Tăng 1')->assertSee('Kiểu B · bảng so sánh')
             ->assertSee('Các đợt tháng '.today()->format('m/Y').' đang ở đâu')
             ->assertSee('KOC đăng nhiều nhất tháng')->assertSee('@page.koc')
             ->assertSee('Hiệu quả từng nhân viên')
-            ->assertSee('/admin/bookings?tab=overdue', false);
+            ->assertSee('/admin/bookings?tab=overdue', false)
+            ->call('$set', 'variant', 'a')->assertSee('Đợt hợp tác mới')->assertSee('▲ 1 so với tháng trước (0)');
+    }
+
+    public function test_same_period_compares_equal_days_of_last_month(): void
+    {
+        $this->travelTo(now()->setDate(2026, 11, 17)->setTime(10, 0));
+        $now = $this->booking('now.koc', '2026-11');
+        $this->clips($now, 3, '2026-11-10');
+        $early = $this->booking('early.koc', '2026-10');
+        $early->forceFill(['created_at' => '2026-10-05 09:00:00'])->saveQuietly();
+        $this->clips($early, 2, '2026-10-12');
+        $late = $this->booking('late.koc', '2026-10');
+        $late->forceFill(['created_at' => '2026-10-25 09:00:00'])->saveQuietly();
+        $this->clips($late, 4, '2026-10-28');
+
+        $c = app(AdminDashboard::class)->build($this->manager, '2026-11')['compare'];
+        $this->assertSame(['2026-11-01', '2026-11-17'], [$c['now']['from']->toDateString(), $c['now']['to']->toDateString()]);
+        $this->assertSame(['2026-10-01', '2026-10-17'], [$c['before']['from']->toDateString(), $c['before']['to']->toDateString()]);
+        $rows = collect($c['rows'])->keyBy('key');
+        $this->assertSame([1, 1], [$rows['bookings']['now'], $rows['bookings']['before']], 'Only bookings created by the 17th count');
+        $this->assertSame([3, 2], [$rows['clips']['now'], $rows['clips']['before']], 'Clips after 17/10 are left out');
+        $this->assertSame([1, 1], [$rows['koc']['now'], $rows['koc']['before']]);
+
+        $past = app(AdminDashboard::class)->build($this->manager, '2026-10')['compare'];
+        $this->assertSame(['2026-10-31', '2026-09-30'], [$past['now']['to']->toDateString(), $past['before']['to']->toDateString()], 'A finished month compares whole months');
+    }
+
+    public function test_layout_switch_is_never_shown_in_production(): void
+    {
+        $this->assertTrue(Overview::canCompareLayouts());
+        $this->app->detectEnvironment(fn () => 'production');
+        $this->assertFalse(Overview::canCompareLayouts());
     }
 }

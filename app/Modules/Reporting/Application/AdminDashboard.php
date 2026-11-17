@@ -42,6 +42,7 @@ final class AdminDashboard
                 'clips' => ['now' => $report['clipCount'], 'before' => $before['clipCount']],
                 'koc' => ['now' => $report['kocCount'], 'before' => $before['kocCount']],
             ],
+            'compare' => $this->samePeriod($viewer, $start, $owner),
             'money' => $money,
             'pipeline' => $this->pipeline($report['bookings']),
             'topKoc' => $this->topKoc($report['videos']),
@@ -52,6 +53,43 @@ final class AdminDashboard
                 'gmv' => $byOwner[$m['name']]['gmv'] ?? 0,
                 'roas' => $byOwner[$m['name']]['roas'] ?? null,
             ])->sortByDesc('clips')->values(),
+        ];
+    }
+
+    /**
+     * This month so far against the same days of last month (a finished month: the whole of both months),
+     * so the first half of a month is never compared with a full one.
+     *
+     * @return array{now: array{from: CarbonImmutable, to: CarbonImmutable}, before: array{from: CarbonImmutable, to: CarbonImmutable}, rows: list<array{key: string, label: string, hint: string, now: int, before: int}>}
+     */
+    private function samePeriod(User $viewer, CarbonImmutable $start, ?int $owner): array
+    {
+        $end = $start->isSameMonth(today()) ? CarbonImmutable::today() : $start->endOfMonth()->startOfDay();
+        $prevStart = $start->subMonthNoOverflow();
+        $prevEnd = $start->isSameMonth(today()) ? $prevStart->addDays(min($end->day, $prevStart->daysInMonth) - 1) : $prevStart->endOfMonth()->startOfDay();
+        $count = function (CarbonImmutable $from, CarbonImmutable $to) use ($viewer, $owner): array {
+            $bookings = Booking::visibleTo($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner));
+            $videos = Video::whereHas('booking', fn ($q) => $q->visibleTo($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner)))
+                ->whereBetween('published_at', [$from->toDateString(), $to->toDateString()])->with('booking:id,creator_id')->get(['id', 'booking_id']);
+
+            return [
+                'bookings' => (clone $bookings)->whereBetween('created_at', [$from->startOfDay(), $to->endOfDay()])->count(),
+                'clips' => $videos->count(),
+                'koc' => $videos->pluck('booking.creator_id')->unique()->count(),
+            ];
+        };
+        $now = $count($start, $end);
+        $before = $count($prevStart, $prevEnd);
+        $labels = [
+            'bookings' => ['Đợt chốt mới', 'Số đợt hợp tác được tạo trên web'],
+            'clips' => ['Video KOC đã đăng', 'Tính theo ngày KOC đăng thật'],
+            'koc' => ['KOC đã đăng video', 'Mỗi KOC đếm một lần dù đăng nhiều clip'],
+        ];
+
+        return [
+            'now' => ['from' => $start, 'to' => $end],
+            'before' => ['from' => $prevStart, 'to' => $prevEnd],
+            'rows' => collect($labels)->map(fn (array $l, string $k) => ['key' => $k, 'label' => $l[0], 'hint' => $l[1], 'now' => $now[$k], 'before' => $before[$k]])->values()->all(),
         ];
     }
 
