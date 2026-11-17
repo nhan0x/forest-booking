@@ -3,8 +3,7 @@
 namespace App\Modules\Reporting\Presentation\Filament\Pages;
 
 use App\Models\User;
-use App\Modules\Booking\Infrastructure\Persistence\Booking;
-use App\Modules\Reporting\Application\BookingOverview;
+use App\Modules\Reporting\Application\AdminDashboard;
 use Filament\Pages\Page;
 use Livewire\Attributes\Url;
 
@@ -35,7 +34,7 @@ class Overview extends Page
 
     public function mount(): void
     {
-        $this->month = $this->month ?: substr((string) (Booking::visibleTo(auth()->user())->max('cooperation_month') ?? today()->toDateString()), 0, 7);
+        $this->month = $this->month ?: today()->format('Y-m');
         $this->day = $this->day ?: today()->toDateString();
     }
 
@@ -44,23 +43,27 @@ class Overview extends Page
 
     public function getTitle(): string
     {
-        return 'Tổng quan booking';
+        return 'Tổng quan';
+    }
+
+    /** The page greets the manager itself; the browser tab still says "Tổng quan". */
+    public function getHeading(): string
+    {
+        return '';
     }
 
     public function getSubheading(): ?string
     {
-        return 'Theo dõi hợp tác, sản lượng và thanh toán tại một nơi.';
+        return null;
     }
 
     protected function getViewData(): array
     {
         $this->validate(['month' => ['required', 'date_format:Y-m'], 'day' => ['required', 'date_format:Y-m-d'], 'owner' => ['nullable', 'integer']]);
         $owner = $this->owner ? (int) $this->owner : null;
-        $overview = app(BookingOverview::class);
 
         return [
-            'report' => $overview->get(auth()->user(), $this->month, $owner),
-            'today' => $overview->day(auth()->user(), $this->day, $owner),
+            'd' => app(AdminDashboard::class)->build(auth()->user(), $this->month, $owner, $this->day),
             'employees' => User::where('role', 'staff')->orderBy('name')->get(),
             'focused' => $owner ? User::find($owner) : null,
         ];
