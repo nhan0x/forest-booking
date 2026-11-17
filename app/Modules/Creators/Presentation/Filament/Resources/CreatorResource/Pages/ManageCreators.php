@@ -13,6 +13,6 @@ class ManageCreators extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Thêm KOC')->modalHeading('Thêm KOC vào danh bạ')->using(fn (array $data) => Creator::create([...$data, 'created_by' => auth()->id()]))];
+        return [CreateAction::make()->label('Thêm KOC')->modalHeading('Thêm KOC vào danh bạ')->using(fn (array $data) => Creator::create([...$data, 'created_by' => auth()->id(), 'owner_id' => auth()->user()->role === 'staff' ? auth()->id() : ($data['owner_id'] ?? null)]))];
     }
 }

@@ -25,7 +25,7 @@ class CreatorPolicy
 
     public function update(User $user, Creator $record): bool
     {
-        return $user->role === 'manager' || ($user->role === 'staff' && $record->created_by === $user->id);
+        return $user->role === 'manager' || ($user->role === 'staff' && in_array($user->id, [$record->created_by, $record->owner_id], true));
     }
 
     public function delete(User $user, Creator $record): bool

@@ -52,4 +52,24 @@ class KocDirectoryTest extends TestCase
         Livewire::test(ManageCreators::class)->mountTableAction('view', $koc)
             ->assertSee('0987654321')->assertSee('12 Lê Lợi, Q.1')->assertSee('Địa chỉ nhận mẫu');
     }
+
+    public function test_each_koc_shows_its_owner_and_staff_who_add_a_koc_own_it(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $staff = User::factory()->create(['role' => 'staff', 'name' => 'Gia Trang']);
+        $this->actingAs($staff);
+        Livewire::test(ManageCreators::class)->callAction('create', ['name' => 'KOC mới', 'tiktok_id' => 'koc.moi', 'contact' => '0912345678 - 1 Lê Lợi'])->assertHasNoActionErrors();
+        $koc = Creator::where('tiktok_id', 'koc.moi')->firstOrFail();
+        $this->assertSame($staff->id, $koc->owner_id);
+
+        $manager = User::factory()->create(['role' => 'manager']);
+        $other = User::factory()->create(['role' => 'staff', 'name' => 'Thu An']);
+        $this->actingAs($manager);
+        Livewire::test(ManageCreators::class)
+            ->assertTableColumnStateSet('owner.name', 'Gia Trang', $koc)
+            ->filterTable('owner_id', $staff->id)->assertCanSeeTableRecords([$koc])
+            ->callTableAction('edit', $koc, ['owner_id' => $other->id])->assertHasNoTableActionErrors();
+        $this->assertSame($other->id, $koc->fresh()->owner_id);
+        $this->assertTrue($other->can('update', $koc->fresh()), 'The owner can edit their KOC');
+    }
 }
