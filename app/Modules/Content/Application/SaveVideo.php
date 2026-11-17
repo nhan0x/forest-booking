@@ -19,7 +19,7 @@ final class SaveVideo
         $data = Validator::make($data, [
             'booking_id' => ['required', 'integer', 'exists:bookings,id'], 'url' => ['required', 'url:https', 'max:2000'],
             'product_id' => ['required', 'integer', 'exists:products,id'], 'published_at' => ['required', 'date'],
-            'ads_code' => ['nullable', 'string', 'max:2000'], 'clip_fee' => ['nullable', 'integer', 'min:0'],
+            'ads_code' => ['required', 'string', 'max:2000'], 'clip_fee' => ['nullable', 'integer', 'min:0'],
         ])->validate();
         $url = trim($data['url']);
         if (! ResolveTikTokLink::parseFull($url) && ResolveTikTokLink::isShort($url)) {

@@ -48,7 +48,7 @@ class VideoResource extends Resource
             TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)->helperText('Dán link đầy đủ hoặc link rút gọn vt.tiktok.com; hệ thống tự lấy ID để kiểm tra trùng.'),
             Select::make('product_id')->label('Sản phẩm gắn link')->options(fn (?Video $record) => Product::options([$record?->product_id]))->required(),
             DatePicker::make('published_at')->label('Ngày đăng thực tế')->default(today())->required()->helperText('Clip bù vẫn tính sản lượng theo ngày này.'),
-            Textarea::make('ads_code')->label('Mã ads')->maxLength(2000),
+            Textarea::make('ads_code')->label('Mã ads')->required()->maxLength(2000),
             MoneyInput::make('clip_fee')->label('Phí clip (không bắt buộc)')->placeholder('Để trống')
                 ->helperText('Không nhập cũng không sao: web tự lấy giá trong Hợp tác. Chỉ nhập khi clip này có giá khác giá đã hẹn.'),
         ])->columns(2);

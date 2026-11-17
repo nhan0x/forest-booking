@@ -54,7 +54,7 @@ class BookingStageAndConflictTest extends TestCase
         $this->assertSame('2026-12-09', $booking->fresh()->air_deadline->toDateString());
 
         foreach (['7900000000000000001', '7900000000000000002'] as $i => $id) {
-            app(SaveVideo::class)->handle(['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@stage.koc/video/'.$id, 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-12-05']);
+            app(SaveVideo::class)->handle(['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@stage.koc/video/'.$id, 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-12-05', 'ads_code' => 'ADS-1']);
             $this->assertSame($i === 0 ? BookingStage::Airing : BookingStage::Aired, $booking->fresh()->stage);
         }
 

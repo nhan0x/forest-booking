@@ -130,7 +130,7 @@ class BookingResource extends Resource
                         Textarea::make('links')->label('Link video')->rows(4)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
                         Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => Product::options())->default(fn (Booking $record) => $record->sample_products[0] ?? null)->required(),
                         DatePicker::make('published_at')->label('Ngày đăng')->default(today())->maxDate(today())->required(),
-                        TextInput::make('ads_code')->label('Mã ads (nếu có)'),
+                        TextInput::make('ads_code')->label('Mã ads')->required()->maxLength(2000),
                     ])
                     ->action(function (Booking $record, array $data): void {
                         $result = app(BulkAddVideos::class)->handle([...$data, 'booking_id' => $record->id]);

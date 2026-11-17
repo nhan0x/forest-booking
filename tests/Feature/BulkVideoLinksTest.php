@@ -43,7 +43,7 @@ class BulkVideoLinksTest extends TestCase
         $existing = Video::firstOrFail();
 
         $result = app(BulkAddVideos::class)->handle([
-            'booking_id' => $booking->id, 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-11-13',
+            'booking_id' => $booking->id, 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-11-13', 'ads_code' => 'ADS-1',
             'links' => "Clip 1: https://vt.tiktok.com/ZSgood1/\nhttps://www.tiktok.com/@abc/video/7222222222222222222?lang=vi\nhttps://www.tiktok.com/@abc/video/7222222222222222222\n{$existing->url}\nhttps://vt.tiktok.com/ZSdead/",
         ]);
 
@@ -62,10 +62,29 @@ class BulkVideoLinksTest extends TestCase
         Filament::setCurrentPanel(Filament::getPanel('admin'));
         $booking = $this->booking($staff);
         Livewire::test(ManageVideos::class)->callAction('bulkAdd', [
-            'booking_id' => $booking->id, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13',
+            'booking_id' => $booking->id, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13', 'ads_code' => 'ADS-1',
             'links' => 'https://www.tiktok.com/@abc/video/7333333333333333333',
         ])->assertHasNoActionErrors()->assertNotified();
         $this->assertDatabaseHas('videos', ['video_key' => '7333333333333333333', 'booking_id' => $booking->id]);
+    }
+
+    public function test_ads_code_is_required_everywhere_a_video_is_added(): void
+    {
+        $staff = User::where('email', 'thao@forest.test')->firstOrFail();
+        $this->actingAs($staff);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $booking = $this->booking($staff);
+        $before = Video::count();
+        $link = 'https://www.tiktok.com/@abc/video/7444444444444444444';
+
+        Livewire::test(ManageVideos::class)->callAction('bulkAdd', ['booking_id' => $booking->id, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13', 'ads_code' => '', 'links' => $link])
+            ->assertHasActionErrors(['ads_code' => 'required']);
+        Livewire::test(ManageVideos::class)->callAction('create', ['booking_id' => $booking->id, 'url' => $link, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13', 'ads_code' => ''])
+            ->assertHasActionErrors(['ads_code' => 'required']);
+        $result = app(BulkAddVideos::class)->handle(['booking_id' => $booking->id, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13', 'links' => $link]);
+        $this->assertSame([], $result['added']);
+        $this->assertStringContainsString('ads', strtolower($result['failed'][0]['reason']));
+        $this->assertSame($before, Video::count(), 'Nothing is saved without an ads code');
     }
 
     public function test_command_resolves_imported_short_links_and_flags_hidden_duplicates(): void

@@ -33,7 +33,7 @@ class ManageVideos extends ManageRecords
                     Select::make('booking_id')->label('Đợt hợp tác')->options(fn () => Booking::visibleTo(auth()->user())->where('status', 'active')->with('creator')->latest('id')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))->searchable()->required(),
                     Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => Product::options())->required(),
                     DatePicker::make('published_at')->label('Ngày đăng')->default(today())->required(),
-                    Textarea::make('ads_code')->label('Mã ads (nếu dùng chung)')->rows(2),
+                    Textarea::make('ads_code')->label('Mã ads (dùng chung cho các link)')->rows(2)->required(),
                     Textarea::make('links')->label('Các link video')->rows(8)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
                 ])
                 ->action(function (array $data): void {
