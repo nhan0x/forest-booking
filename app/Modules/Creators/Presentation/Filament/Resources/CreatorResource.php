@@ -112,7 +112,6 @@ class CreatorResource extends Resource
                         TextEntry::make('summary.bookings')->label('Số đợt đã book')->state(fn (Creator $r) => static::summary($r)['bookings']),
                         TextEntry::make('summary.clips')->label('Số clip đã air')->state(fn (Creator $r) => static::summary($r)['clips']),
                         TextEntry::make('summary.last_month')->label('Tháng gần nhất')->state(fn (Creator $r) => static::summary($r)['last_month'])->placeholder('—'),
-                        TextEntry::make('summary.owners')->label('Nhân viên từng làm')->state(fn (Creator $r) => static::summary($r)['owners'])->placeholder('—'),
                         TextEntry::make('summary.fees')->label('Mức phí đã thỏa thuận')->state(fn (Creator $r) => static::summary($r)['fees']),
                         TextEntry::make('summary.paid')->label('Đã trả')->state(fn (Creator $r) => static::summary($r)['paid'])->formatStateUsing(fn ($state) => Money::format($state)),
                         TextEntry::make('summary.on_time')->label('Đúng hạn')->state(fn (Creator $r) => static::summary($r)['on_time']),
