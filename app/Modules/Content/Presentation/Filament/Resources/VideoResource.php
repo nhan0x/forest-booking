@@ -8,6 +8,7 @@ use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Shared\Concerns\ReportsActionErrors;
 use App\Shared\Forms\MoneyInput;
+use App\Shared\Money;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
@@ -63,7 +64,7 @@ class VideoResource extends Resource
             TextColumn::make('published_at')->label('Ngày đăng')->date('d/m/Y')->placeholder('Chưa rõ ngày')->sortable(),
             TextColumn::make('url')->label('Link video')->formatStateUsing(fn () => 'Mở video ↗')->url(fn (Video $r) => $r->url)->openUrlInNewTab()->color('primary'),
             TextColumn::make('ads_code')->label('Mã ads')->limit(22)->copyable()->placeholder('Cần xin mã'),
-            TextColumn::make('clip_fee')->label('Phí clip')->money('VND')->placeholder('Phí cả đợt'),
+            TextColumn::make('clip_fee')->label('Phí clip')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('Phí cả đợt'),
         ])->filters([
             SelectFilter::make('product_id')->label('Sản phẩm')->options(fn () => Product::options()),
             Filter::make('period')->label('Ngày đăng')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '<=', $v))),

@@ -343,7 +343,7 @@ final class SheetReview
 
     private static function money(int $amount): string
     {
-        return number_format($amount, 0, ',', '.').' đ';
+        return number_format($amount, 0, ',', '.').'đ';
     }
 
     private static function after(string $text, string $needle): string

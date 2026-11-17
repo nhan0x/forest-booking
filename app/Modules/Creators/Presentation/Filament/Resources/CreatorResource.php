@@ -7,6 +7,7 @@ use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
 use App\Modules\Creators\Application\CreatorHistory;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
+use App\Shared\Money;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
@@ -72,7 +73,7 @@ class CreatorResource extends Resource
                     TextEntry::make('summary.last_month')->label('Tháng gần nhất')->state(fn (Creator $r) => static::summary($r)['last_month'])->placeholder('—'),
                     TextEntry::make('summary.owners')->label('Nhân viên từng làm')->state(fn (Creator $r) => static::summary($r)['owners'])->placeholder('—'),
                     TextEntry::make('summary.fees')->label('Mức phí đã thỏa thuận')->state(fn (Creator $r) => static::summary($r)['fees']),
-                    TextEntry::make('summary.paid')->label('Đã trả')->state(fn (Creator $r) => static::summary($r)['paid'])->money('VND'),
+                    TextEntry::make('summary.paid')->label('Đã trả')->state(fn (Creator $r) => static::summary($r)['paid'])->formatStateUsing(fn ($state) => Money::format($state)),
                     TextEntry::make('summary.on_time')->label('Đúng hạn')->state(fn (Creator $r) => static::summary($r)['on_time']),
                     TextEntry::make('summary.ghosted')->label('Gửi mẫu > '.CreatorHistory::GHOSTED_AFTER_DAYS.' ngày chưa có clip')->state(fn (Creator $r) => static::summary($r)['ghosted'])->color(fn ($state) => $state ? 'danger' : null),
                     TextEntry::make('rating')->label('Đánh giá')->formatStateUsing(fn ($state) => self::RATINGS[$state] ?? $state)->badge()->color(fn ($state) => match ($state) {
@@ -83,7 +84,7 @@ class CreatorResource extends Resource
                     TextEntry::make('cooperation_month')->label('Tháng')->date('m/Y'),
                     TextEntry::make('owner.name')->label('Phụ trách'),
                     TextEntry::make('code')->label('Mã đợt'),
-                    TextEntry::make('fee')->label('Phí')->money('VND')->placeholder('Chưa rõ'),
+                    TextEntry::make('fee')->label('Phí')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('Chưa rõ'),
                     TextEntry::make('progress')->label('Clip'),
                     TextEntry::make('stage')->label('Bước')->formatStateUsing(fn (BookingStage $state) => $state->label())->badge()->color(fn (BookingStage $state) => $state->color()),
                     TextEntry::make('payment_status')->label('Thanh toán'),

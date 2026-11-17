@@ -76,7 +76,7 @@ class WorkOnBooking extends Page
     {
         $left = $this->queue()->count();
 
-        return $this->booking()->creator->name.' · đợt '.$this->booking()->code.' · '.$this->booking()->owner->name.' · còn '.number_format($left, 0, ',', '.').' đợt trong nhóm này';
+        return $this->booking()->creator->name.' · đợt '.$this->booking()->code.' · '.$this->booking()->owner->name.' · còn '.number_format($left, 0, ',', '.').'đợt trong nhóm này';
     }
 
     public function form(Schema $schema): Schema

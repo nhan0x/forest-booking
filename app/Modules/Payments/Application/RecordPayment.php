@@ -34,7 +34,7 @@ final class RecordPayment
                 $data['booking_id'] = $request->booking_id;
                 $data['kind'] = 'payment';
                 if ($data['amount'] !== $request->amount) {
-                    throw ValidationException::withMessages(['data.amount' => 'Số tiền phải đúng số đã duyệt ('.number_format($request->amount, 0, ',', '.').' đ). Cần khác thì đề xuất lại.']);
+                    throw ValidationException::withMessages(['data.amount' => 'Số tiền phải đúng số đã duyệt ('.number_format($request->amount, 0, ',', '.').'đ). Cần khác thì đề xuất lại.']);
                 }
             } elseif ($data['kind'] === 'payment' && auth()->user()->role !== 'manager') {
                 throw ValidationException::withMessages(['data.payment_request_id' => 'Chọn khoản đề xuất đã được quản lý duyệt.']);
@@ -44,7 +44,7 @@ final class RecordPayment
                 throw ValidationException::withMessages(['data.booking_id' => 'Cần xác định phí trước khi ghi nhận thanh toán.']);
             }
             if ($data['kind'] === 'refund' && $data['amount'] > $booking->paid) {
-                throw ValidationException::withMessages(['data.amount' => 'Số tiền hoàn không vượt số đã trả ('.number_format($booking->paid, 0, ',', '.').' đ).']);
+                throw ValidationException::withMessages(['data.amount' => 'Số tiền hoàn không vượt số đã trả ('.number_format($booking->paid, 0, ',', '.').'đ).']);
             }
             if ($data['kind'] === 'payment' && $data['amount'] > $booking->balance) {
                 throw ValidationException::withMessages(['data.amount' => 'Số tiền phải lớn hơn 0 và không vượt số còn thiếu.']);

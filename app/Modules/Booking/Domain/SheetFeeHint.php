@@ -18,7 +18,7 @@ final class SheetFeeHint
             return null;
         }
         if (preg_match('/^(0(?:[.,]0+)?|free\s*cast|freecast|free)\b/u', $text)) {
-            return ['fee' => 0, 'fee_type' => 'batch', 'clips' => null, 'text' => 'Freecast: 0 đ'];
+            return ['fee' => 0, 'fee_type' => 'batch', 'clips' => null, 'text' => 'Freecast: 0đ'];
         }
         $unit = '(\d+(?:[.,]\d+)?)\s*(k|tr|m|triệu)?';
         $clip = '(?:vid|video|clip|v)s?';
@@ -59,6 +59,6 @@ final class SheetFeeHint
 
     private static function money(int $amount): string
     {
-        return number_format($amount, 0, ',', '.').' đ';
+        return number_format($amount, 0, ',', '.').'đ';
     }
 }

@@ -129,7 +129,7 @@ class AuditLog extends Model
             return Carbon::parse($value)->format($field === 'cooperation_month' ? 'm/Y' : 'd/m/Y');
         }
         if (in_array($field, self::MONEY_FIELDS, true) && is_numeric($value)) {
-            return number_format((int) $value, 0, ',', '.').' đ';
+            return number_format((int) $value, 0, ',', '.').'đ';
         }
         if (is_array($value)) {
             return json_encode($value, JSON_UNESCAPED_UNICODE);

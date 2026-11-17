@@ -34,7 +34,7 @@ class ListVideoMetrics extends ListRecords
                 ])
                 ->action(function (array $data, Action $action): void {
                     $stats = ReportsActionErrors::run($action, fn () => app(ImportVideoMetrics::class)->handle(Storage::disk('local')->path($data['file']), $data['file_name'] ?? basename($data['file']), $data['period_start'], $data['period_end'], $data['sheet'] ?? null));
-                    Notification::make()->success()->title(($stats['replaced'] ? 'Đã thay' : 'Đã nhập').' '.$stats['rows'].' video · GMV '.number_format($stats['gmv'], 0, ',', '.').' đ')
+                    Notification::make()->success()->title(($stats['replaced'] ? 'Đã thay' : 'Đã nhập').' '.$stats['rows'].' video · GMV '.number_format($stats['gmv'], 0, ',', '.').'đ')
                         ->body('Khớp booking: '.$stats['matched'].' · chưa có trong booking: '.$stats['unmatched'].($stats['skipped'] ? ' · bỏ qua '.$stats['skipped'].' dòng không có link video' : '').($stats['duplicates'] ? ' · trùng '.$stats['duplicates'] : ''))
                         ->persistent()->send();
                 }),

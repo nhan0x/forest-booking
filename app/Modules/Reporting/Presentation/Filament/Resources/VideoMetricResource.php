@@ -5,6 +5,7 @@ namespace App\Modules\Reporting\Presentation\Filament\Resources;
 use App\Models\User;
 use App\Modules\Reporting\Infrastructure\Persistence\MetricImport;
 use App\Modules\Reporting\Infrastructure\Persistence\VideoMetric;
+use App\Shared\Money;
 use Filament\Resources\Resource;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
@@ -43,7 +44,7 @@ class VideoMetricResource extends Resource
             TextColumn::make('import.label')->label('Kỳ dữ liệu')->state(fn (VideoMetric $r) => $r->import->label),
             TextColumn::make('creator_handle')->label('Kênh')->formatStateUsing(fn ($state) => '@'.$state)->searchable()->description(fn (VideoMetric $r) => mb_strimwidth((string) $r->title, 0, 60, '…')),
             TextColumn::make('url')->label('Video')->formatStateUsing(fn () => 'Mở ↗')->url(fn (VideoMetric $r) => $r->url)->openUrlInNewTab()->color('primary'),
-            TextColumn::make('gmv')->label('GMV')->money('VND')->sortable(),
+            TextColumn::make('gmv')->label('GMV')->formatStateUsing(fn ($state) => Money::format($state))->sortable(),
             TextColumn::make('items_sold')->label('Số món')->numeric()->sortable(),
             TextColumn::make('video.booking.code')->label('Đợt booking')->placeholder('Chưa có trong booking')->description(fn (VideoMetric $r) => $r->video?->booking?->owner?->name)
                 ->badge()->color(fn (VideoMetric $r) => $r->video_id ? 'success' : 'warning'),

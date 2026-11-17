@@ -10,6 +10,7 @@ use App\Modules\Payments\Application\RequestPayment;
 use App\Modules\Payments\Infrastructure\Persistence\PaymentRequest;
 use App\Shared\Concerns\ReportsActionErrors;
 use App\Shared\Forms\MoneyInput;
+use App\Shared\Money;
 use Filament\Actions\Action;
 use Filament\Actions\BulkAction;
 use Filament\Forms\Components\DatePicker;
@@ -82,7 +83,7 @@ class PaymentRequestResource extends Resource
             TextColumn::make('created_at')->label('Ngày đề xuất')->date('d/m/Y')->sortable(),
             TextColumn::make('booking.code')->label('Đợt')->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('booking', fn (Builder $booking) => $booking->matchingSearch($search)))->description(fn (PaymentRequest $r) => '@'.$r->booking->creator->tiktok_id.' · '.$r->booking->progress),
             TextColumn::make('booking.owner.name')->label('Phụ trách'),
-            TextColumn::make('amount')->label('Số tiền')->money('VND')->sortable(),
+            TextColumn::make('amount')->label('Số tiền')->formatStateUsing(fn ($state) => Money::format($state))->sortable(),
             TextColumn::make('payee')->label('Nhận tiền')->limit(40)->wrap()->placeholder('Chưa có'),
             TextColumn::make('status')->label('Trạng thái')->formatStateUsing(fn ($state) => PaymentRequest::STATUSES[$state] ?? $state)->badge()
                 ->color(fn ($state) => match ($state) {
@@ -105,7 +106,7 @@ class PaymentRequestResource extends Resource
                 ->action(fn (PaymentRequest $r, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(DecidePaymentRequest::class)->handle($r, false, $data['decision_note']))),
             Action::make('markPaid')->label('Đã chuyển')->icon('heroicon-o-banknotes')->color('primary')
                 ->visible(fn (PaymentRequest $r) => Gate::allows('pay', $r))
-                ->modalDescription(fn (PaymentRequest $r) => number_format($r->amount, 0, ',', '.').' đ → '.($r->payee ?: 'chưa có thông tin nhận tiền'))
+                ->modalDescription(fn (PaymentRequest $r) => number_format($r->amount, 0, ',', '.').'đ → '.($r->payee ?: 'chưa có thông tin nhận tiền'))
                 ->schema([
                     DatePicker::make('paid_at')->label('Ngày chuyển')->default(today())->maxDate(today())->required(),
                     TextInput::make('reference')->label('Mã giao dịch')->required()->maxLength(255),

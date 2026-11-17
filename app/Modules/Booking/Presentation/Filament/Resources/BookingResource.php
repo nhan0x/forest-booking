@@ -13,6 +13,7 @@ use App\Modules\Content\Application\BulkAddVideos;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use App\Shared\Concerns\ReportsActionErrors;
 use App\Shared\Forms\MoneyInput;
+use App\Shared\Money;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
@@ -106,7 +107,7 @@ class BookingResource extends Resource
             TextColumn::make('creator.name')->label('KOC')->searchable(query: fn (Builder $query, string $search): Builder => $query->matchingSearch($search))->weight('medium')
                 ->description(fn (Booking $r) => '@'.$r->creator->tiktok_id.' · '.$r->code.' · '.$r->cooperation_month->format('m/Y')),
             TextColumn::make('owner.name')->label('Phụ trách')->visible(fn () => auth()->user()->role !== 'staff'),
-            TextColumn::make('fee')->label('Phí')->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.').' đ')->placeholder('Chưa rõ')->description(fn (Booking $r) => match ($r->fee_type) {
+            TextColumn::make('fee')->label('Phí')->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.').'đ')->placeholder('Chưa rõ')->description(fn (Booking $r) => match ($r->fee_type) {
                 'batch' => 'cả đợt', 'clip' => 'mỗi clip', default => 'chưa rõ cách tính'
             }),
             TextColumn::make('stage')->label('Bước')->formatStateUsing(fn (BookingStage $state) => $state->label())->badge()->color(fn (Booking $r) => $r->is_overdue ? 'danger' : $r->stage->color())
@@ -139,9 +140,9 @@ class BookingResource extends Resource
                     }),
                 ActionGroup::make([
                     ViewAction::make()->label('Chi tiết')->schema([
-                        Section::make('Tổng quan đợt')->schema([TextEntry::make('code')->label('Mã đợt'), TextEntry::make('creator.tiktok_id')->label('ID TikTok'), TextEntry::make('progress')->label('Tiến độ'), TextEntry::make('due')->label('Phí ghi nhận')->money('VND')->placeholder('Chưa rõ'), TextEntry::make('paid')->label('Đã trả')->money('VND'), TextEntry::make('balance')->label('Còn thiếu')->money('VND')->placeholder('Chưa rõ')])->columns(3),
+                        Section::make('Tổng quan đợt')->schema([TextEntry::make('code')->label('Mã đợt'), TextEntry::make('creator.tiktok_id')->label('ID TikTok'), TextEntry::make('progress')->label('Tiến độ'), TextEntry::make('due')->label('Phí ghi nhận')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('Chưa rõ'), TextEntry::make('paid')->label('Đã trả')->formatStateUsing(fn ($state) => Money::format($state)), TextEntry::make('balance')->label('Còn thiếu')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('Chưa rõ')])->columns(3),
                         RepeatableEntry::make('videos')->label('Các video của đợt')->schema([TextEntry::make('product.label')->label('Sản phẩm')->placeholder('Chưa rõ'), TextEntry::make('published_at')->label('Ngày đăng')->date('d/m/Y'), TextEntry::make('url')->label('Link')->url(fn ($record) => $record->url)->openUrlInNewTab()->limit(45), TextEntry::make('ads_code')->label('Mã ads')->placeholder('Cần xin mã')])->columns(2),
-                        RepeatableEntry::make('payments')->label('Lịch sử thanh toán')->schema([TextEntry::make('paid_at')->label('Ngày trả')->date('d/m/Y'), TextEntry::make('amount')->label('Số tiền')->money('VND'), TextEntry::make('reference')->label('Mã giao dịch')])->columns(3),
+                        RepeatableEntry::make('payments')->label('Lịch sử thanh toán')->schema([TextEntry::make('paid_at')->label('Ngày trả')->date('d/m/Y'), TextEntry::make('amount')->label('Số tiền')->formatStateUsing(fn ($state) => Money::format($state)), TextEntry::make('reference')->label('Mã giao dịch')])->columns(3),
                     ]),
                     Action::make('rebook')->label('Book lại KOC này')->icon('heroicon-o-arrow-path')
                         ->visible(fn () => Gate::allows('create', Booking::class))

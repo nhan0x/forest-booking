@@ -73,7 +73,7 @@ final class RebookBooking
             return 'phí chưa rõ';
         }
 
-        return number_format($booking->fee, 0, ',', '.').' đ '.match ($booking->fee_type) {
+        return number_format($booking->fee, 0, ',', '.').'đ '.match ($booking->fee_type) {
             'batch' => 'cả đợt', 'clip' => 'mỗi clip', default => '(chưa rõ cách tính)'
         };
     }

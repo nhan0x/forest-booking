@@ -5,6 +5,7 @@ namespace App\Modules\Payments\Presentation\Filament\Resources;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Payments\Infrastructure\Persistence\Payment;
 use App\Shared\Forms\MoneyInput;
+use App\Shared\Money;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
@@ -56,7 +57,7 @@ class PaymentResource extends Resource
             TextColumn::make('booking.code')->label('Mã đợt')->searchable(),
             TextColumn::make('booking.creator.name')->label('KOC')->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('booking', fn (Builder $booking) => $booking->matchingSearch($search))),
             TextColumn::make('booking.owner.name')->label('Phụ trách'),
-            TextColumn::make('amount')->label('Số tiền')->money('VND')->sortable()->color(fn (Payment $r) => $r->kind === 'refund' ? 'danger' : null)
+            TextColumn::make('amount')->label('Số tiền')->formatStateUsing(fn ($state) => Money::format($state))->sortable()->color(fn (Payment $r) => $r->kind === 'refund' ? 'danger' : null)
                 ->description(fn (Payment $r) => $r->kind === 'refund' ? 'KOC hoàn tiền' : ($r->payment_request_id ? 'Theo đề xuất #'.$r->payment_request_id : 'Chi trực tiếp')),
             TextColumn::make('paid_at')->label('Ngày trả')->date('d/m/Y')->sortable(),
             TextColumn::make('reference')->label('Mã giao dịch')->searchable(),

@@ -43,7 +43,7 @@ final class TaskList
             $this->group('demo', 'Demo cần theo dõi', 'KOC đang làm demo hoặc chờ duyệt', 'blue', '▣', $bookings()->where('stage', BookingStage::Demo->value)->orderBy('updated_at'),
                 fn (Booking $b) => 'Cập nhật '.$b->updated_at->format('d/m')),
             $this->group('awaiting_payment', 'Đủ clip, chờ thanh toán', 'Cần đối chiếu và chuyển khoản', 'green', '₫', $bookings()->where('stage', BookingStage::Aired->value)->orderBy('cooperation_month'),
-                fn (Booking $b) => 'Còn thiếu '.number_format((int) $b->balance, 0, ',', '.').' đ · '.$b->progress),
+                fn (Booking $b) => 'Còn thiếu '.number_format((int) $b->balance, 0, ',', '.').'đ · '.$b->progress),
             $this->group('unknown_fee', 'Chưa rõ phí', 'Đợt từ tháng trước đến nay chưa có phí', 'gray', '?', $bookings()->whereNull('fee')->whereDate('cooperation_month', '>=', today()->subMonth()->startOfMonth())->orderByDesc('cooperation_month'),
                 fn (Booking $b) => 'Tháng '.$b->cooperation_month->format('m/Y')),
         ];

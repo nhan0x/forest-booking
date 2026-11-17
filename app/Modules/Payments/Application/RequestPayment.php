@@ -31,7 +31,7 @@ final class RequestPayment
                 throw ValidationException::withMessages(['data.booking_id' => 'Cần xác định phí của đợt trước khi đề xuất chi.']);
             }
             if ($data['amount'] > $available) {
-                throw ValidationException::withMessages(['data.amount' => 'Chỉ còn có thể đề xuất '.number_format($available, 0, ',', '.').' đ (đã trừ khoản đã trả và đề xuất đang chờ).']);
+                throw ValidationException::withMessages(['data.amount' => 'Chỉ còn có thể đề xuất '.number_format($available, 0, ',', '.').'đ (đã trừ khoản đã trả và đề xuất đang chờ).']);
             }
 
             return PaymentRequest::create([...$data, 'requested_by' => auth()->id(), 'status' => 'pending']);

@@ -26,7 +26,7 @@
  </section>
 
  <section class="forest-card forest-team">
-  <div class="forest-card-heading"><div><h2>Sheet ghi gì</h2><p>Giữ nguyên từ Google Sheet. Thanh toán (Sheet): {{ $booking->source_payment ?: 'trống' }} · Web đang ghi: {{ $booking->fee === null ? 'chưa có phí' : number_format($booking->fee, 0, ',', '.').' đ' }} · {{ $booking->videos->count() }} video</p></div>
+  <div class="forest-card-heading"><div><h2>Sheet ghi gì</h2><p>Giữ nguyên từ Google Sheet. Thanh toán (Sheet): {{ $booking->source_payment ?: 'trống' }} · Web đang ghi: {{ $booking->fee === null ? 'chưa có phí' : number_format($booking->fee, 0, ',', '.').'đ' }} · {{ $booking->videos->count() }} video</p></div>
    <div class="forest-sheet-links"><a class="forest-text-link" href="{{ $videosUrl }}" target="_blank">Video của đợt ↗</a> <a class="forest-text-link" href="{{ $bookingUrl }}" target="_blank">Mở đợt đầy đủ ↗</a> <a class="forest-text-link" href="{{ $rowsUrl }}" target="_blank">Mọi ô gốc ↗</a></div></div>
   <div class="forest-table-scroll"><table><thead><tr><th>Dòng</th><th>Phí</th><th>Ngày air</th><th>Link air</th><th>Cập nhật</th><th>Cần xem</th></tr></thead><tbody>
    @foreach($rows as $row)

@@ -4,6 +4,7 @@ namespace App\Modules\Catalog\Presentation\Filament\Resources;
 
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Shared\Forms\MoneyInput;
+use App\Shared\Money;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\TagsInput;
 use Filament\Forms\Components\TextInput;
@@ -58,7 +59,7 @@ class ProductResource extends Resource
             TextColumn::make('brand')->label('Thương hiệu')->badge()->color('gray')->sortable(),
             TextColumn::make('name')->label('Sản phẩm')->weight('medium')->searchable()->description(fn (Product $r) => $r->sku),
             TextColumn::make('aliases')->label('Tên cũ trong Sheet')->badge()->color('info')->placeholder('—'),
-            TextColumn::make('sample_cost')->label('Giá vốn mẫu')->money('VND')->placeholder('—'),
+            TextColumn::make('sample_cost')->label('Giá vốn mẫu')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('—'),
             TextColumn::make('videos_count')->counts('videos')->label('Số video')->numeric()->sortable(),
             ToggleColumn::make('is_active')->label('Đang book')->disabled(fn () => auth()->user()->role !== 'manager'),
         ])->filters([

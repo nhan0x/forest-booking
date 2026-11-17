@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Reporting\Application\BookingOverview;
 use Filament\Pages\Page;
+use Livewire\Attributes\Url;
 
 class Overview extends Page
 {
@@ -26,13 +27,19 @@ class Overview extends Page
 
     protected string $view = 'filament.pages.overview';
 
+    #[Url(as: 'thang')]
     public string $month = '';
+
+    #[Url(as: 'ngay')]
+    public string $day = '';
 
     public function mount(): void
     {
-        $this->month = substr((string) (Booking::visibleTo(auth()->user())->max('cooperation_month') ?? today()->toDateString()), 0, 7);
+        $this->month = $this->month ?: substr((string) (Booking::visibleTo(auth()->user())->max('cooperation_month') ?? today()->toDateString()), 0, 7);
+        $this->day = $this->day ?: today()->toDateString();
     }
 
+    #[Url(as: 'nhan-vien')]
     public string $owner = '';
 
     public function getTitle(): string
@@ -47,8 +54,15 @@ class Overview extends Page
 
     protected function getViewData(): array
     {
-        $this->validate(['month' => ['required', 'date_format:Y-m'], 'owner' => ['nullable', 'integer']]);
+        $this->validate(['month' => ['required', 'date_format:Y-m'], 'day' => ['required', 'date_format:Y-m-d'], 'owner' => ['nullable', 'integer']]);
+        $owner = $this->owner ? (int) $this->owner : null;
+        $overview = app(BookingOverview::class);
 
-        return ['report' => app(BookingOverview::class)->get(auth()->user(), $this->month, $this->owner ? (int) $this->owner : null), 'employees' => User::where('role', 'staff')->get()];
+        return [
+            'report' => $overview->get(auth()->user(), $this->month, $owner),
+            'today' => $overview->day(auth()->user(), $this->day, $owner),
+            'employees' => User::where('role', 'staff')->orderBy('name')->get(),
+            'focused' => $owner ? User::find($owner) : null,
+        ];
     }
 }
