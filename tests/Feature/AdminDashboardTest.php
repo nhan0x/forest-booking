@@ -86,4 +86,14 @@ class AdminDashboardTest extends TestCase
             ->assertSee('Hiệu quả từng nhân viên')
             ->assertSee('/admin/bookings?tab=overdue', false);
     }
+
+    public function test_viewing_one_person_shows_a_clear_way_back_to_the_whole_team(): void
+    {
+        $this->actingAs($this->manager);
+
+        Livewire::test(Overview::class)->assertDontSee('Quay lại xem cả đội')
+            ->call('$set', 'owner', (string) $this->staff->id)
+            ->assertSee('Đang xem trang riêng của')->assertSee('Thu An')->assertSee('Quay lại xem cả đội')
+            ->call('$set', 'owner', '')->assertDontSee('Quay lại xem cả đội');
+    }
 }

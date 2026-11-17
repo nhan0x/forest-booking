@@ -79,10 +79,10 @@ class OverviewDailyTest extends TestCase
             ->assertSee('Ngày không có clip')
             ->assertSee('450.000đ')
             ->call('$set', 'owner', (string) $this->binh->id)
-            ->assertSee('Đang xem riêng Bình')
+            ->assertSee('Đang xem trang riêng của')->assertSee('Bình')
             ->assertDontSee('300.000đ');
 
-        $this->get('/admin/overview?nhan-vien='.$this->an->id)->assertOk()->assertSee('Đang xem riêng An');
+        $this->get('/admin/overview?nhan-vien='.$this->an->id)->assertOk()->assertSee('Đang xem trang riêng của');
     }
 
     public function test_money_is_shown_as_dots_and_d_suffix(): void
