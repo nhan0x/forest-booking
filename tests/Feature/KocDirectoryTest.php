@@ -38,7 +38,7 @@ class KocDirectoryTest extends TestCase
             ->assertTableColumnStateSet('phone', ['0364615917'], $nhung)
             ->assertTableColumnStateSet('address', 'C317P tổ 15 kp bình đức, tp hcm', $nhung)
             ->assertTableColumnStateSet('address', '573/D21 Đường Trịnh Quang Nghị', $other)
-            ->assertSee('Chép tên + SĐT + địa chỉ')
+            ->assertSee('Chép cả 3')
             ->searchTable('0364 615 917')->assertCanSeeTableRecords([$nhung])->assertCanNotSeeTableRecords([$other]);
         $this->assertSame('C317P tổ 15 kp bình đức, tp hcm 0364615917', $nhung->fresh()->contact, 'Stored text is untouched');
     }

@@ -59,8 +59,7 @@ class CreatorResource extends Resource
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('name')->label('KOC')->weight('medium')->searchable()
-                ->description(fn (Creator $r) => '@'.$r->tiktok_id),
+            TextColumn::make('name')->label('KOC')->weight('medium')->searchable()->wrap(),
             TextColumn::make('tiktok_id')->label('ID TikTok')->searchable()
                 ->copyable()->copyMessage('Đã chép ID TikTok')->icon('heroicon-o-clipboard-document')->iconPosition('after')->color('gray'),
             TextColumn::make('phone')->label('SĐT')
@@ -73,9 +72,9 @@ class CreatorResource extends Resource
                 ->wrap()->placeholder('Chưa có địa chỉ')
                 ->copyable()->copyMessage('Đã chép địa chỉ')
                 ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('contact', 'like', '%'.$search.'%'))
-                ->extraHeaderAttributes(['style' => 'min-width: 18rem']),
+                ->extraHeaderAttributes(['style' => 'min-width: 15rem']),
             TextColumn::make('shipping')->label('Gửi mẫu')
-                ->state('Chép tên + SĐT + địa chỉ')
+                ->state('Chép cả 3')->tooltip('Chép tên, SĐT và địa chỉ để dán vào đơn gửi mẫu')
                 ->copyable()->copyableState(fn (Creator $r) => ContactCard::shippingText($r->name, $r->contact))->copyMessage('Đã chép, dán vào đơn gửi mẫu')
                 ->icon('heroicon-o-clipboard-document-list')->color('primary')->size('sm')
                 ->visible(fn () => auth()->user()->role !== 'finance'),
