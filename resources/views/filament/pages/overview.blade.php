@@ -25,6 +25,7 @@
    <label>Nhân viên <select aria-label="Nhân viên" wire:model.live="owner"><option value="">Cả đội</option>@foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->name }}</option>@endforeach</select></label>
   </div>
  </div>
+ <div class="forest-loading" wire:loading.flex wire:target="owner,month,day"><i></i> Đang tải số liệu…</div>
  @if($focused)
  <div class="forest-focus-bar" role="status"><span class="forest-avatar">{{ mb_substr($focused->name,0,1) }}</span><div><small>Đang xem trang riêng của</small><b>{{ $focused->name }}</b><p>Mọi số liệu bên dưới chỉ tính các đợt của nhân viên này, không phải cả đội.</p></div><button type="button" class="forest-back-btn" wire:click="$set('owner', '')" x-on:click="window.scrollTo({top: 0, behavior: 'smooth'})">← Quay lại xem cả đội</button></div>
  @endif
