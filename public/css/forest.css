@@ -21,3 +21,4 @@
 .forest-loading{position:fixed;top:5.5rem;left:50%;transform:translateX(-50%);z-index:60;align-items:center;gap:8px;background:#1f4a39;color:#fff;border-radius:999px;padding:9px 18px;font-size:13px;font-weight:600;box-shadow:0 8px 22px rgba(0,0,0,.25)}
 .forest-loading i{width:12px;height:12px;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;border-radius:50%;animation:forest-spin .7s linear infinite}
 @keyframes forest-spin{to{transform:rotate(360deg)}}
+@media (min-width:1024px){.fi-topbar-open-collapse-sidebar-btn,.fi-topbar-close-collapse-sidebar-btn,.fi-topbar-collapse-sidebar-btn-ctn,.fi-sidebar-open-collapse-sidebar-btn,.fi-sidebar-close-collapse-sidebar-btn{display:none!important}}
