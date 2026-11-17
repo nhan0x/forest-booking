@@ -74,7 +74,7 @@ class BookingResource extends Resource
                         Textarea::make('contact')->label('SĐT và địa chỉ nhận mẫu')->rows(3),
                     ])
                     ->createOptionModalHeading('Thêm KOC mới')
-                    ->createOptionUsing(fn (array $data) => Creator::create([...$data, 'tiktok_id' => strtolower(ltrim($data['tiktok_id'], '@')), 'created_by' => auth()->id()])->getKey())
+                    ->createOptionUsing(fn (array $data, Get $get) => Creator::create([...$data, 'tiktok_id' => strtolower(ltrim($data['tiktok_id'], '@')), 'created_by' => auth()->id(), 'owner_id' => auth()->user()->role === 'staff' ? auth()->id() : ($get('owner_id') ?: null)])->getKey())
                     ->helperText(fn (Get $get, ?Booking $record) => implode(' ', static::conflictWarnings($get, $record)) ?: (app(RebookBooking::class)->history($get('creator_id') ? (int) $get('creator_id') : null, $record?->id) ?? 'Gõ ID TikTok để tìm. KOC mới: bấm dấu + bên cạnh.')),
                 Checkbox::make('acknowledge_conflict')->label('Đã trao đổi với người đang book / quản lý, vẫn book')->visible(fn (Get $get, ?Booking $record) => static::conflictWarnings($get, $record) !== [])->dehydrated()->columnSpanFull(),
                 Select::make('owner_id')->label('Người phụ trách')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))->required()->live()->visible(fn () => auth()->user()->role !== 'staff'),
