@@ -52,7 +52,7 @@ class CreatorResource extends Resource
             TextInput::make('name')->label('Tên KOC')->required()->maxLength(255),
             TextInput::make('tiktok_id')->label('ID TikTok')->required()->maxLength(255)->regex('/^[a-zA-Z0-9._]+$/')->unique(ignoreRecord: true)->validationMessages(['unique' => 'KOC này đã có trong danh bạ. Vào Hợp tác → Thêm hợp tác và tìm theo ID để book; hệ thống sẽ báo nếu nhân viên khác đang làm với KOC này.'])->helperText('Không nhập @ hoặc đường dẫn.'),
             Textarea::make('contact')->label('SĐT và địa chỉ')->helperText('Ghi SĐT và địa chỉ nhận mẫu, ví dụ: 0912 345 678 - 12 Lê Lợi, P. Bến Nghé, Q.1, TP.HCM. Danh bạ tự tách SĐT và địa chỉ để chép nhanh.')->rows(3)->columnSpanFull(),
-            Select::make('owner_id')->label('Nhân viên phụ trách')->options(fn () => User::whereIn('role', ['staff', 'manager'])->where('is_active', true)->orderBy('name')->pluck('name', 'id'))
+            Select::make('owner_id')->label('Nhân viên phụ trách')->options(fn () => User::whereIn('role', ['staff', 'manager'])->where('is_active', true)->orderBy('name')->get()->pluck('display_name', 'id'))
                 ->required(fn () => auth()->user()->role === 'manager')->visible(fn () => auth()->user()->role === 'manager')
                 ->helperText('Người theo dõi KOC này. Nhân viên thêm KOC mới thì tự là người phụ trách.'),
             Select::make('rating')->label('Đánh giá')->options(self::RATINGS)->default('normal')->required()->disabled(fn () => auth()->user()->role !== 'manager')->helperText('Chỉ quản lý đổi. "Không book" sẽ chặn tạo đợt mới nếu chưa xác nhận.'),
@@ -64,7 +64,8 @@ class CreatorResource extends Resource
     {
         return $table->columns([
             TextColumn::make('name')->label('KOC')->weight('medium')->searchable()->wrap(),
-            TextColumn::make('owner.name')->label('Phụ trách')->placeholder('Chưa rõ')->badge()->color(fn ($state) => $state ? 'gray' : 'warning'),
+            TextColumn::make('owner.display_name')->label('Phụ trách')->placeholder('Chưa rõ')->wrap()->badge()->color(fn ($state) => $state ? 'gray' : 'warning')
+                ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('owner', fn ($owner) => $owner->where('name', 'like', '%'.$search.'%')->orWhere('zalo_name', 'like', '%'.$search.'%'))),
             TextColumn::make('tiktok_id')->label('ID TikTok')->searchable()
                 ->copyable()->copyMessage('Đã chép ID TikTok')->icon('heroicon-o-clipboard-document')->iconPosition('after')->color('gray'),
             TextColumn::make('phone')->label('SĐT')
@@ -89,7 +90,7 @@ class CreatorResource extends Resource
             })->tooltip(fn (Creator $r) => $r->rating_note),
         ])->filters([
             SelectFilter::make('rating')->label('Đánh giá')->options(self::RATINGS),
-            SelectFilter::make('owner_id')->label('Nhân viên phụ trách')->options(fn () => User::whereIn('role', ['staff', 'manager'])->orderBy('name')->pluck('name', 'id')),
+            SelectFilter::make('owner_id')->label('Nhân viên phụ trách')->options(fn () => User::whereIn('role', ['staff', 'manager'])->orderBy('name')->get()->pluck('display_name', 'id')),
         ])->recordActions([
             Action::make('rebook')->label('Book KOC này')->icon('heroicon-o-arrow-path')->button()->size('sm')
                 ->visible(fn () => Gate::allows('create', Booking::class))
@@ -98,7 +99,7 @@ class CreatorResource extends Resource
                 ViewAction::make()->label('Hồ sơ')->modalHeading(fn (Creator $r) => 'Hồ sơ @'.$r->tiktok_id)->schema([
                     Section::make('Liên hệ')->schema([
                         TextEntry::make('name')->label('Tên KOC')->copyable()->copyMessage('Đã chép tên'),
-                        TextEntry::make('owner.name')->label('Nhân viên phụ trách')->placeholder('Chưa rõ'),
+                        TextEntry::make('owner.display_name')->label('Nhân viên phụ trách')->placeholder('Chưa rõ'),
                         TextEntry::make('tiktok_id')->label('TikTok')->formatStateUsing(fn ($state) => '@'.$state)
                             ->url(fn (Creator $r) => 'https://www.tiktok.com/@'.$r->tiktok_id)->openUrlInNewTab()->color('primary'),
                         TextEntry::make('contact_phone')->label('SĐT')->state(fn (Creator $r) => ContactCard::parse($r->contact)['phones'] ?: null)
@@ -122,7 +123,7 @@ class CreatorResource extends Resource
                     ])->columns(3),
                     RepeatableEntry::make('bookings')->label('Các đợt hợp tác')->state(fn (Creator $r) => $r->bookings()->with(['owner', 'videos', 'payments'])->orderByDesc('cooperation_month')->get())->schema([
                         TextEntry::make('cooperation_month')->label('Tháng')->date('m/Y'),
-                        TextEntry::make('owner.name')->label('Phụ trách'),
+                        TextEntry::make('owner.display_name')->label('Phụ trách'),
                         TextEntry::make('code')->label('Mã đợt'),
                         TextEntry::make('fee')->label('Phí')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('Chưa rõ'),
                         TextEntry::make('progress')->label('Clip'),
