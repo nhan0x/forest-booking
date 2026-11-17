@@ -87,6 +87,6 @@ class KocDirectoryTest extends TestCase
         Livewire::test(ManageCreators::class)
             ->assertTableColumnStateSet('owner.display_name', 'Gia Trang (Zalo: Minh Ngân)', $koc)
             ->searchTable('Minh Ngân')->assertCanSeeTableRecords([$koc])->assertCanNotSeeTableRecords([$other])
-            ->mountTableAction('view', $koc)->assertSee('Gia Trang (Zalo: Minh Ngân)');
+            ->mountTableAction('view', $koc)->assertSee('Gia Trang (Zalo: Minh Ngân)')->assertDontSee('Nhân viên từng làm');
     }
 }
