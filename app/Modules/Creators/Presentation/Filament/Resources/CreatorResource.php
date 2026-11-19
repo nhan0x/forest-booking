@@ -90,7 +90,8 @@ class CreatorResource extends Resource
             })->tooltip(fn (Creator $r) => $r->rating_note),
         ])->filters([
             SelectFilter::make('rating')->label('Đánh giá')->options(self::RATINGS),
-            SelectFilter::make('owner_id')->label('Nhân viên phụ trách')->options(fn () => User::whereIn('role', ['staff', 'manager'])->orderBy('name')->get()->pluck('display_name', 'id')),
+            SelectFilter::make('owner_id')->label('Nhân viên phụ trách')->options(fn () => User::whereIn('role', ['staff', 'manager'])->orderBy('name')->get()->pluck('display_name', 'id'))
+                ->visible(fn () => auth()->user()->role === 'manager'),
         ])->recordActions([
             Action::make('rebook')->label('Book KOC này')->icon('heroicon-o-arrow-path')->button()->size('sm')
                 ->visible(fn () => Gate::allows('create', Booking::class))
@@ -133,6 +134,11 @@ class CreatorResource extends Resource
                 EditAction::make()->label('Sửa'),
             ])->tooltip('Hồ sơ / sửa'),
         ])->defaultSort('id', 'desc')->striped();
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->visibleTo(auth()->user());
     }
 
     /** @var array<string, string> */
