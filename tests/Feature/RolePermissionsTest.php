@@ -70,19 +70,29 @@ class RolePermissionsTest extends TestCase
         $this->assertFalse($finance->can('view', PaymentRequest::where('status', 'pending')->where('payee', 'KOC pending')->firstOrFail()));
     }
 
-    public function test_staff_see_the_whole_koc_directory_but_edit_only_their_own(): void
+    public function test_staff_see_only_their_own_koc_while_manager_sees_the_whole_directory(): void
     {
         $staff = User::where('role', 'staff')->firstOrFail();
-        $mine = Creator::create(['name' => 'Của tôi', 'tiktok_id' => 'mine.koc', 'created_by' => $staff->id]);
-        $others = Creator::create(['name' => 'Người khác thêm', 'tiktok_id' => 'other.koc', 'contact' => '0900 111 222', 'created_by' => User::where('role', 'manager')->value('id')]);
-        $this->actingAs($staff);
+        $manager = User::where('role', 'manager')->firstOrFail();
+        $mine = Creator::create(['name' => 'Của tôi', 'tiktok_id' => 'mine.koc', 'created_by' => $staff->id, 'owner_id' => $staff->id]);
+        $others = Creator::create(['name' => 'Người khác phụ trách', 'tiktok_id' => 'other.koc', 'contact' => '0900 111 222', 'created_by' => $manager->id, 'owner_id' => User::where('role', 'staff')->where('id', '!=', $staff->id)->value('id')]);
+        $unowned = Creator::create(['name' => 'Chưa có người phụ trách', 'tiktok_id' => 'unowned.koc']);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
+
+        $this->actingAs($staff);
         Livewire::test(ManageCreators::class)
-            ->assertCanSeeTableRecords([$mine, $others])
-            ->assertCountTableRecords(Creator::count());
-        $this->assertTrue($staff->can('view', $others));
+            ->assertCanSeeTableRecords([$mine])
+            ->assertCanNotSeeTableRecords([$others, $unowned])
+            ->assertCountTableRecords(Creator::where('owner_id', $staff->id)->count());
+        $this->assertTrue($staff->can('view', $mine));
+        $this->assertFalse($staff->can('view', $others));
         $this->assertFalse($staff->can('update', $others));
         $this->assertTrue($staff->can('update', $mine));
+
+        $this->actingAs($manager);
+        Livewire::test(ManageCreators::class)
+            ->assertCanSeeTableRecords([$mine, $others, $unowned])
+            ->assertCountTableRecords(Creator::count());
     }
 
     public function test_each_role_lands_on_its_own_start_page(): void

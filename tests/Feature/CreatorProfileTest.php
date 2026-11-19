@@ -39,7 +39,7 @@ class CreatorProfileTest extends TestCase
     {
         $staff = User::where('email', 'thao@forest.test')->firstOrFail();
         $creator = Booking::where('owner_id', $staff->id)->firstOrFail()->creator;
-        $creator->update(['created_by' => $staff->id]);
+        $creator->update(['created_by' => $staff->id, 'owner_id' => $staff->id]);
         $this->actingAs($staff);
         Livewire::test(ManageCreators::class)->callTableAction('edit', $creator, ['rating' => 'blacklist', 'name' => $creator->name, 'tiktok_id' => $creator->tiktok_id]);
         $this->assertSame('normal', $creator->fresh()->rating);

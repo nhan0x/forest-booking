@@ -12,10 +12,10 @@ class CreatorPolicy
         return in_array($user->role, ['manager', 'staff'], true);
     }
 
-    /** Every staff member can look up any KOC (contact, history, who is booking them) to avoid double booking. */
+    /** Managers see every KOC; staff only the KOC they look after. */
     public function view(User $user, Creator $record): bool
     {
-        return in_array($user->role, ['manager', 'staff'], true);
+        return $user->role === 'manager' || ($user->role === 'staff' && $user->id === $record->owner_id);
     }
 
     public function create(User $user): bool

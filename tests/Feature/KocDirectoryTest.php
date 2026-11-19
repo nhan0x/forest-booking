@@ -30,9 +30,10 @@ class KocDirectoryTest extends TestCase
     public function test_directory_shows_phone_and_address_apart_and_finds_koc_by_phone(): void
     {
         Filament::setCurrentPanel(Filament::getPanel('admin'));
-        $this->actingAs(User::factory()->create(['role' => 'staff']));
-        $nhung = Creator::create(['name' => 'Hồng Nhung', 'tiktok_id' => 'meoriview0812', 'contact' => 'C317P tổ 15 kp bình đức, tp hcm 0364615917']);
-        $other = Creator::create(['name' => 'Ánh Nga', 'tiktok_id' => 'chamda380', 'contact' => 'Địa chỉ : 573/D21 Đường Trịnh Quang Nghị']);
+        $staff = User::factory()->create(['role' => 'staff']);
+        $this->actingAs($staff);
+        $nhung = Creator::create(['name' => 'Hồng Nhung', 'tiktok_id' => 'meoriview0812', 'contact' => 'C317P tổ 15 kp bình đức, tp hcm 0364615917', 'owner_id' => $staff->id]);
+        $other = Creator::create(['name' => 'Ánh Nga', 'tiktok_id' => 'chamda380', 'contact' => 'Địa chỉ : 573/D21 Đường Trịnh Quang Nghị', 'owner_id' => $staff->id]);
 
         Livewire::test(ManageCreators::class)
             ->assertTableColumnStateSet('phone', ['0364615917'], $nhung)
