@@ -63,7 +63,8 @@ class VideoResource extends Resource
             TextColumn::make('product.name')->label('Sản phẩm')->badge()->color('info')->description(fn (Video $r) => $r->product?->brand)->placeholder('Chưa rõ'),
             TextColumn::make('published_at')->label('Ngày đăng')->date('d/m/Y')->placeholder('Chưa rõ ngày')->sortable(),
             TextColumn::make('url')->label('Link video')->formatStateUsing(fn () => 'Mở video ↗')->url(fn (Video $r) => $r->url)->openUrlInNewTab()->color('primary'),
-            TextColumn::make('ads_code')->label('Mã ads')->limit(22)->copyable()->placeholder('Cần xin mã'),
+            TextColumn::make('ads_code')->label('Mã ads')->limit(22)
+                ->copyable()->copyableState(fn (?string $state): ?string => $state)->copyMessage('Đã chép mã ads')->placeholder('Cần xin mã'),
             TextColumn::make('clip_fee')->label('Phí clip')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('Phí cả đợt'),
         ])->filters([
             SelectFilter::make('product_id')->label('Sản phẩm')->options(fn () => Product::options()),
