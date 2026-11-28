@@ -4,7 +4,11 @@ namespace App\Modules\Reporting\Presentation\Filament\Pages;
 
 use App\Models\User;
 use App\Modules\Reporting\Application\AdminDashboard;
+use App\Modules\Reporting\Application\OverviewExport;
+use App\Shared\Export\XlsxWriter;
+use Filament\Actions\Action;
 use Filament\Pages\Page;
+use Illuminate\Contracts\View\View;
 use Livewire\Attributes\Url;
 
 class Overview extends Page
@@ -57,9 +61,33 @@ class Overview extends Page
         return null;
     }
 
-    protected function getViewData(): array
+    protected function getHeaderActions(): array
+    {
+        return [
+            Action::make('export')->label('Xuất Excel')->icon('heroicon-o-arrow-down-tray')->color('gray')->action(function () {
+                $this->validateFilters();
+                $export = app(OverviewExport::class);
+                $owner = $this->owner ? (int) $this->owner : null;
+
+                return XlsxWriter::downloadSheets($export->fileName($this->month, $owner), $export->sheets(auth()->user(), $this->month, $owner));
+            }),
+        ];
+    }
+
+    /** With no heading on this page, Filament's own header would leave the button on the left. */
+    public function getHeader(): ?View
+    {
+        return view('filament.pages.partials.overview-actions', ['actions' => $this->getCachedHeaderActions()]);
+    }
+
+    private function validateFilters(): void
     {
         $this->validate(['month' => ['required', 'date_format:Y-m'], 'day' => ['required', 'date_format:Y-m-d'], 'owner' => ['nullable', 'integer']]);
+    }
+
+    protected function getViewData(): array
+    {
+        $this->validateFilters();
         $owner = $this->owner ? (int) $this->owner : null;
 
         return [
