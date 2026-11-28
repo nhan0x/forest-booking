@@ -7,7 +7,7 @@ use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use ZipArchive;
 
 /**
- * Smallest possible .xlsx writer (one sheet, bold header, numbers kept numeric) so finance can open exports
+ * Smallest possible .xlsx writer (bold header, numbers kept numeric) so finance can open exports
  * in Excel without adding a spreadsheet dependency.
  */
 final class XlsxWriter
@@ -18,8 +18,16 @@ final class XlsxWriter
      */
     public static function download(string $fileName, string $sheetName, array $headers, iterable $rows): BinaryFileResponse
     {
+        return self::downloadSheets($fileName, [['name' => $sheetName, 'headers' => $headers, 'rows' => $rows]]);
+    }
+
+    /**
+     * @param  list<array{name: string, headers: list<string>, rows: iterable<array<int, string|int|float|null>>, widths?: list<int>}>  $sheets
+     */
+    public static function downloadSheets(string $fileName, array $sheets): BinaryFileResponse
+    {
         $path = tempnam(sys_get_temp_dir(), 'xlsx');
-        self::write($path, $sheetName, $headers, $rows);
+        self::writeSheets($path, $sheets);
 
         return response()->download($path, $fileName, ['Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'])->deleteFileAfterSend();
     }
@@ -30,26 +38,50 @@ final class XlsxWriter
      */
     public static function write(string $path, string $sheetName, array $headers, iterable $rows): void
     {
-        $xmlRows = [self::row(1, $headers, true)];
-        $n = 1;
-        foreach ($rows as $row) {
-            $xmlRows[] = self::row(++$n, array_values($row), false);
-        }
-        $lastColumn = self::column(max(1, count($headers)));
-        $sheet = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-            .'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
-            .'<cols><col min="1" max="'.count($headers).'" width="22" customWidth="1"/></cols>'
-            .'<sheetData>'.implode('', $xmlRows).'</sheetData><autoFilter ref="A1:'.$lastColumn.$n.'"/></worksheet>';
+        self::writeSheets($path, [['name' => $sheetName, 'headers' => $headers, 'rows' => $rows]]);
+    }
+
+    /**
+     * Sheet names must be unique and must not contain \ / ? * [ ] or :.
+     *
+     * @param  list<array{name: string, headers: list<string>, rows: iterable<array<int, string|int|float|null>>, widths?: list<int>}>  $sheets
+     */
+    public static function writeSheets(string $path, array $sheets): void
+    {
         $zip = new ZipArchive;
         if ($zip->open($path, ZipArchive::CREATE | ZipArchive::OVERWRITE) !== true) {
             throw new RuntimeException('Không tạo được file Excel.');
         }
-        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
+        $types = $entries = $definedNames = $relations = '';
+        foreach (array_values($sheets) as $index => $sheet) {
+            $id = $index + 1;
+            $name = self::escape(mb_substr($sheet['name'], 0, 31));
+            $xmlRows = [self::row(1, $sheet['headers'], true)];
+            $n = 1;
+            foreach ($sheet['rows'] as $row) {
+                $xmlRows[] = self::row(++$n, array_values($row), false);
+            }
+            $columns = max(1, count($sheet['headers']));
+            $lastColumn = self::column($columns);
+            $cols = '';
+            for ($column = 1; $column <= $columns; $column++) {
+                $cols .= '<col min="'.$column.'" max="'.$column.'" width="'.($sheet['widths'][$column - 1] ?? 22).'" customWidth="1"/>';
+            }
+            $zip->addFromString('xl/worksheets/sheet'.$id.'.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                .'<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+                .'<cols>'.$cols.'</cols>'
+                .'<sheetData>'.implode('', $xmlRows).'</sheetData><autoFilter ref="A1:'.$lastColumn.$n.'"/></worksheet>');
+            $types .= '<Override PartName="/xl/worksheets/sheet'.$id.'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>';
+            $entries .= '<sheet name="'.$name.'" sheetId="'.$id.'" r:id="rId'.$id.'"/>';
+            $definedNames .= '<definedName name="_xlnm._FilterDatabase" localSheetId="'.$index.'" hidden="1">\''.$name.'\'!$A$1:$'.$lastColumn.'$'.$n.'</definedName>';
+            $relations .= '<Relationship Id="rId'.$id.'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet'.$id.'.xml"/>';
+        }
+        $relations .= '<Relationship Id="rId'.(count($sheets) + 1).'" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>';
+        $zip->addFromString('[Content_Types].xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>'.$types.'<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>');
         $zip->addFromString('_rels/.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>');
-        $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="'.self::escape(mb_substr($sheetName, 0, 31)).'" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">\''.self::escape(mb_substr($sheetName, 0, 31)).'\'!$A$1:$'.$lastColumn.'$'.$n.'</definedName></definedNames></workbook>');
-        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>');
+        $zip->addFromString('xl/workbook.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>'.$entries.'</sheets><definedNames>'.$definedNames.'</definedNames></workbook>');
+        $zip->addFromString('xl/_rels/workbook.xml.rels', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'.$relations.'</Relationships>');
         $zip->addFromString('xl/styles.xml', '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="3"><xf/><xf fontId="1" applyFont="1"/><xf numFmtId="164" applyNumberFormat="1"/></cellXfs></styleSheet>');
-        $zip->addFromString('xl/worksheets/sheet1.xml', $sheet);
         $zip->close();
     }
 
