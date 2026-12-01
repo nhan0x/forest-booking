@@ -2,7 +2,6 @@
 
 namespace App\Modules\Booking\Presentation\Filament\Pages;
 
-use App\Models\User;
 use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Application\SyncSampleSheets;
 use App\Modules\Booking\Infrastructure\Persistence\SampleSheetSyncRun;
@@ -36,9 +35,7 @@ class SampleSheetSyncPage extends Page
 
     public static function canAccess(): bool
     {
-        $user = auth()->user();
-
-        return $user instanceof User && ($user->role === 'manager' || SampleBrandWorkspace::isOwner($user));
+        return SampleBrandWorkspace::isOwner(auth()->user());
     }
 
     public function getTitle(): string

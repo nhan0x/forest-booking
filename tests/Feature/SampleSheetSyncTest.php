@@ -105,14 +105,14 @@ class SampleSheetSyncTest extends TestCase
         $this->assertSame(3, Video::count());
     }
 
-    public function test_only_manager_and_be_dau_can_access_sync_page(): void
+    public function test_only_be_dau_can_access_sync_page(): void
     {
         $manager = User::factory()->create(['role' => 'manager', 'name' => 'Quản lý']);
         $beDau = User::factory()->create(['role' => 'staff', 'name' => 'Bé Dâu', 'email' => 'dau@forest.local']);
         $otherStaff = User::factory()->create(['role' => 'staff', 'name' => 'Thu Thảo', 'email' => 'thuthao@forest.local']);
 
-        $this->actingAs($manager)->get('/admin/sample-sheet-sync')->assertOk();
         $this->actingAs($beDau)->get('/admin/sample-sheet-sync')->assertOk();
+        $this->actingAs($manager)->get('/admin/sample-sheet-sync')->assertForbidden();
         $this->actingAs($otherStaff)->get('/admin/sample-sheet-sync')->assertForbidden();
     }
 

@@ -45,7 +45,7 @@ class SampleBrandWorkspaceTest extends TestCase
 
         $this->actingAs($manager);
         $this->assertStringEndsWith('/admin/overview', filament()->getHomeUrl() ?? '');
-        $this->get('/admin/sample-workspace')->assertOk();
+        $this->get('/admin/sample-workspace')->assertForbidden();
     }
 
     public function test_separates_two_brands_and_highlights_dual_brand_kocs(): void
