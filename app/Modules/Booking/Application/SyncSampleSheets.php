@@ -28,6 +28,9 @@ use Throwable;
  */
 final class SyncSampleSheets
 {
+    /** Bump when the sheet parser extracts new columns so the next sync refreshes existing rows once. */
+    private const PARSER_VERSION = 'v2';
+
     public function __construct(
         private SampleWorkbookReader $reader,
         private ResolveTikTokLink $linkResolver,
@@ -164,7 +167,7 @@ final class SyncSampleSheets
                 $path = $tempFile;
             }
 
-            $hash = hash('sha256', $bytes);
+            $hash = hash('sha256', self::PARSER_VERSION.':'.$bytes);
 
             if (! $force && ! $dryRun) {
                 $lastSynced = SampleSheetSyncRun::query()

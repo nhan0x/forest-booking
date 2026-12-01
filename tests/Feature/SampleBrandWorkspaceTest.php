@@ -10,7 +10,9 @@ use App\Modules\Booking\Presentation\Filament\Resources\BookingResource\Pages\Ma
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
+use App\Modules\Content\Presentation\Filament\Resources\VideoResource\Pages\ManageVideos;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
+use App\Modules\Creators\Presentation\Filament\Resources\CreatorResource\Pages\ManageCreators;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
@@ -204,5 +206,83 @@ class SampleBrandWorkspaceTest extends TestCase
             'sample_products' => [$forestProduct->id],
             'sample_status' => 'pending',
         ]);
+    }
+
+    public function test_be_dau_filament_pages_and_missing_spark_tab_render_cleanly(): void
+    {
+        $beDau = User::factory()->create(['role' => 'staff', 'name' => 'Bé Dâu', 'email' => 'dau@forest.local']);
+        $forestProduct = Product::where('brand', 'Forest Hair')->firstOrFail();
+        $kocWithSpark = Creator::create(['name' => 'KOC Có Spark', 'tiktok_id' => 'koc.spark', 'owner_id' => $beDau->id]);
+        $kocMissingSpark = Creator::create(['name' => 'KOC Thiếu Spark', 'tiktok_id' => 'koc.nospark', 'owner_id' => $beDau->id]);
+
+        $bWithSpark = Booking::create([
+            'code' => 'SM-202612-0001',
+            'creator_id' => $kocWithSpark->id,
+            'owner_id' => $beDau->id,
+            'cooperation_month' => '2026-12-01',
+            'fee' => 0,
+            'fee_type' => 'batch',
+            'promised_clips' => 1,
+            'sample_products' => [$forestProduct->id],
+            'sample_status' => 'sent',
+            'status' => 'active',
+            'sample_followers' => '50K',
+            'sample_revenue_30d' => '200tr',
+            'sample_requested_item' => 'COMBO GỘI XẢ 100ML',
+            'sample_tracking_status' => 'Đã hoàn thành',
+            'sample_live_count' => 1,
+        ]);
+        $vWithSpark = Video::create([
+            'booking_id' => $bWithSpark->id,
+            'product_id' => $forestProduct->id,
+            'video_key' => '7710000000000000101',
+            'url' => 'https://www.tiktok.com/@koc.spark/video/7710000000000000101',
+            'ads_code' => '#SPARKCODE123456789012345678=',
+        ]);
+
+        $bMissingSpark = Booking::create([
+            'code' => 'SM-202612-0002',
+            'creator_id' => $kocMissingSpark->id,
+            'owner_id' => $beDau->id,
+            'cooperation_month' => '2026-12-01',
+            'fee' => 0,
+            'fee_type' => 'batch',
+            'promised_clips' => 1,
+            'sample_products' => [$forestProduct->id],
+            'sample_status' => 'sent',
+            'status' => 'active',
+            'sample_followers' => '12K',
+            'sample_revenue_30d' => '45tr',
+            'sample_requested_item' => 'Ủ 30ml',
+        ]);
+        $vMissingSpark = Video::create([
+            'booking_id' => $bMissingSpark->id,
+            'product_id' => $forestProduct->id,
+            'video_key' => '7710000000000000102',
+            'url' => 'https://www.tiktok.com/@koc.nospark/video/7710000000000000102',
+            'ads_code' => null,
+        ]);
+
+        $this->actingAs($beDau);
+
+        // Bookings page: structured columns + missing_spark tab filtering.
+        Livewire::test(ManageBookings::class)
+            ->assertSee('50K')
+            ->assertSee('200tr')
+            ->assertSee('COMBO GỘI XẢ 100ML')
+            ->assertSee('1 live')
+            ->assertSee('Đã có mã (1)')
+            ->assertSee('Thiếu mã Spark')
+            ->set('activeTab', 'missing_spark')
+            ->assertCanSeeTableRecords([$bMissingSpark])
+            ->assertCanNotSeeTableRecords([$bWithSpark]);
+
+        // Videos & Creators pages render cleanly for Bé Dâu.
+        Livewire::test(ManageVideos::class)
+            ->assertCanSeeTableRecords([$vWithSpark, $vMissingSpark])
+            ->assertSee('Thiếu mã Spark');
+
+        Livewire::test(ManageCreators::class)
+            ->assertCanSeeTableRecords([$kocWithSpark, $kocMissingSpark]);
     }
 }
