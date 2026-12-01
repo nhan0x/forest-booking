@@ -44,7 +44,7 @@ final class SyncSampleSheets
             throw new RuntimeException("Không tìm thấy tài khoản nhân viên với email '{$email}'.");
         }
 
-        $name = trim((string) config('sample_sheets.owner_name', 'Thu Thảo'));
+        $name = trim((string) config('sample_sheets.owner_name', 'Bé Dâu'));
         $matches = User::where('role', 'staff')->get()->filter(
             fn (User $u) => mb_strtolower(trim($u->name)) === mb_strtolower($name)
         )->values();

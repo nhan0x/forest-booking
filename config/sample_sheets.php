@@ -3,7 +3,7 @@
 return [
     /*
     |--------------------------------------------------------------------------
-    | Sample Seeding Google Sheets Sync (Thu Thảo)
+    | Sample Seeding Google Sheets Sync (Bé Dâu)
     |--------------------------------------------------------------------------
     |
     | Only bookings/KOCs/videos imported from these sample-seeding sheets belong
@@ -13,7 +13,7 @@ return [
 
     'owner_email' => env('SAMPLE_SHEETS_OWNER_EMAIL'),
 
-    'owner_name' => env('SAMPLE_SHEETS_OWNER_NAME', 'Thu Thảo'),
+    'owner_name' => env('SAMPLE_SHEETS_OWNER_NAME', 'Bé Dâu'),
 
     'schedule_time' => env('SAMPLE_SHEETS_SCHEDULE_TIME', '22:00'),
 

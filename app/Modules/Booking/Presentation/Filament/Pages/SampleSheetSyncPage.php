@@ -51,7 +51,7 @@ class SampleSheetSyncPage extends Page
             return mb_strtolower($user->email) === mb_strtolower($ownerEmail);
         }
 
-        $ownerName = trim((string) config('sample_sheets.owner_name', 'Thu Thảo'));
+        $ownerName = trim((string) config('sample_sheets.owner_name', 'Bé Dâu'));
 
         return mb_strtolower(trim($user->name)) === mb_strtolower($ownerName);
     }
@@ -64,13 +64,15 @@ class SampleSheetSyncPage extends Page
     public function getSubheading(): ?string
     {
         $time = (string) config('sample_sheets.schedule_time', '22:00');
-        $owner = (string) config('sample_sheets.owner_name', 'Thu Thảo');
+        $owner = (string) config('sample_sheets.owner_name', 'Bé Dâu');
 
         return "Tự động đồng bộ lúc {$time} hằng ngày (giờ VN) vào tài khoản {$owner}. Chỉ lấy các dòng đã \"Duyệt hàng mẫu\" và tab Tracking.";
     }
 
     protected function getHeaderActions(): array
     {
+        $owner = (string) config('sample_sheets.owner_name', 'Bé Dâu');
+
         return [
             Action::make('syncNow')
                 ->label('Đồng bộ ngay')
@@ -78,7 +80,7 @@ class SampleSheetSyncPage extends Page
                 ->color('primary')
                 ->requiresConfirmation()
                 ->modalHeading('Đồng bộ 2 Google Sheets ngay bây giờ?')
-                ->modalDescription('Hệ thống sẽ tải bản mới nhất từ 2 Google Sheets, tự bỏ qua nếu không có thay đổi và chỉ cập nhật dữ liệu cho tài khoản Thu Thảo.')
+                ->modalDescription("Hệ thống sẽ tải bản mới nhất từ 2 Google Sheets, tự bỏ qua nếu không có thay đổi và chỉ cập nhật dữ liệu cho tài khoản {$owner}.")
                 ->modalSubmitActionLabel('Đồng bộ')
                 ->action(fn () => $this->runSync(force: false)),
 
@@ -129,7 +131,7 @@ class SampleSheetSyncPage extends Page
         return [
             'sources' => config('sample_sheets.sources', []),
             'scheduleTime' => (string) config('sample_sheets.schedule_time', '22:00'),
-            'ownerName' => (string) config('sample_sheets.owner_name', 'Thu Thảo'),
+            'ownerName' => (string) config('sample_sheets.owner_name', 'Bé Dâu'),
             'history' => SampleSheetSyncRun::with(['owner', 'triggeredBy'])->latest('id')->limit(20)->get(),
         ];
     }

@@ -13,7 +13,7 @@ class SyncSampleSheetsCommand extends Command
         {--dry-run : Chỉ kiểm tra dữ liệu, không ghi vào database}
         {--source= : Chỉ đồng bộ một spreadsheet_id cụ thể}';
 
-    protected $description = 'Đồng bộ tự động 2 Google Sheets hàng mẫu vào tài khoản Thu Thảo';
+    protected $description = 'Đồng bộ tự động 2 Google Sheets hàng mẫu vào tài khoản Bé Dâu';
 
     public function handle(SyncSampleSheets $sync): int
     {

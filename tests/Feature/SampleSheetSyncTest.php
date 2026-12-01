@@ -26,7 +26,7 @@ class SampleSheetSyncTest extends TestCase
         $this->tempXlsx = tempnam(sys_get_temp_dir(), 'sample_test_').'.xlsx';
         $this->buildTestWorkbook($this->tempXlsx);
         Config::set('sample_sheets.owner_email', null);
-        Config::set('sample_sheets.owner_name', 'Thu Thảo');
+        Config::set('sample_sheets.owner_name', 'Bé Dâu');
         Config::set('sample_sheets.sources', [
             [
                 'spreadsheet_id' => 'TEST_SHEET_FOREST',
@@ -45,18 +45,18 @@ class SampleSheetSyncTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_syncs_only_approved_rows_into_thu_thao_and_isolates_from_other_staff(): void
+    public function test_syncs_only_approved_rows_into_be_dau_and_isolates_from_other_staff(): void
     {
         $manager = User::factory()->create(['role' => 'manager', 'name' => 'Quản lý Forest']);
-        $thuThao = User::factory()->create(['role' => 'staff', 'name' => 'Thu Thảo']);
-        $nguyenThiThao = User::factory()->create(['role' => 'staff', 'name' => 'Nguyễn Thị Thảo']);
+        $beDau = User::factory()->create(['role' => 'staff', 'name' => 'Bé Dâu', 'email' => 'dau@forest.local']);
+        $thuThao = User::factory()->create(['role' => 'staff', 'name' => 'Thu Thảo', 'email' => 'thuthao@forest.local']);
 
-        // Shared KOC already owned by Nguyễn Thị Thảo must NOT be stolen.
+        // Shared KOC already owned by Thu Thảo must NOT be stolen.
         $sharedKoc = Creator::create([
             'name' => 'Mai Má Lúm',
             'tiktok_id' => 'maimalum28',
-            'owner_id' => $nguyenThiThao->id,
-            'created_by' => $nguyenThiThao->id,
+            'owner_id' => $thuThao->id,
+            'created_by' => $thuThao->id,
         ]);
 
         $sync = app(SyncSampleSheets::class);
@@ -71,20 +71,20 @@ class SampleSheetSyncTest extends TestCase
         $this->assertSame(3, $results[0]['stats']['videos_created']);
 
         // Ownership & strict isolation checks:
-        $this->assertSame(3, Booking::visibleTo($thuThao)->count());
+        $this->assertSame(3, Booking::visibleTo($beDau)->count());
         $this->assertSame(3, Booking::visibleTo($manager)->count());
-        $this->assertSame(0, Booking::visibleTo($nguyenThiThao)->count());
+        $this->assertSame(0, Booking::visibleTo($thuThao)->count());
 
         // Shared KOC retains original owner_id so other staff never lose their KOC,
-        // while Thu Thảo still owns and sees all of her Bookings & Videos for it.
-        $this->assertSame($nguyenThiThao->id, $sharedKoc->fresh()->owner_id);
-        $this->assertTrue(Creator::visibleTo($nguyenThiThao)->where('tiktok_id', 'maimalum28')->exists());
-        $this->assertSame(2, Booking::visibleTo($thuThao)->where('creator_id', $sharedKoc->id)->count());
+        // while Bé Dâu still owns and sees all of her Bookings & Videos for it.
+        $this->assertSame($thuThao->id, $sharedKoc->fresh()->owner_id);
+        $this->assertTrue(Creator::visibleTo($thuThao)->where('tiktok_id', 'maimalum28')->exists());
+        $this->assertSame(2, Booking::visibleTo($beDau)->where('creator_id', $sharedKoc->id)->count());
 
-        // Exclusive KOC of Thu Thảo is NOT visible to Nguyễn Thị Thảo, but IS visible to Manager.
-        $this->assertTrue(Creator::visibleTo($thuThao)->where('tiktok_id', 'nangoi3165')->exists());
+        // Exclusive KOC of Bé Dâu is NOT visible to Thu Thảo, but IS visible to Manager.
+        $this->assertTrue(Creator::visibleTo($beDau)->where('tiktok_id', 'nangoi3165')->exists());
         $this->assertTrue(Creator::visibleTo($manager)->where('tiktok_id', 'nangoi3165')->exists());
-        $this->assertFalse(Creator::visibleTo($nguyenThiThao)->where('tiktok_id', 'nangoi3165')->exists());
+        $this->assertFalse(Creator::visibleTo($thuThao)->where('tiktok_id', 'nangoi3165')->exists());
 
         // Dirty Spark Ads garbage ("2,471 mẫu") is stripped cleanly.
         $video = Video::where('video_key', '7710091556400762118')->firstOrFail();
@@ -105,15 +105,55 @@ class SampleSheetSyncTest extends TestCase
         $this->assertSame(3, Video::count());
     }
 
-    public function test_only_manager_and_thu_thao_can_access_sync_page(): void
+    public function test_only_manager_and_be_dau_can_access_sync_page(): void
     {
         $manager = User::factory()->create(['role' => 'manager', 'name' => 'Quản lý']);
-        $thuThao = User::factory()->create(['role' => 'staff', 'name' => 'Thu Thảo']);
-        $otherStaff = User::factory()->create(['role' => 'staff', 'name' => 'Nguyễn Thị Thảo']);
+        $beDau = User::factory()->create(['role' => 'staff', 'name' => 'Bé Dâu', 'email' => 'dau@forest.local']);
+        $otherStaff = User::factory()->create(['role' => 'staff', 'name' => 'Thu Thảo', 'email' => 'thuthao@forest.local']);
 
         $this->actingAs($manager)->get('/admin/sample-sheet-sync')->assertOk();
-        $this->actingAs($thuThao)->get('/admin/sample-sheet-sync')->assertOk();
+        $this->actingAs($beDau)->get('/admin/sample-sheet-sync')->assertOk();
         $this->actingAs($otherStaff)->get('/admin/sample-sheet-sync')->assertForbidden();
+    }
+
+    public function test_reassignment_migration_moves_only_sample_data_from_thu_thao_to_be_dau(): void
+    {
+        $beDau = User::factory()->create(['role' => 'staff', 'name' => 'Bé Dâu', 'email' => 'dau@forest.local']);
+        $thuThao = User::factory()->create(['role' => 'staff', 'name' => 'Thu Thảo', 'email' => 'thuthao@forest.local']);
+
+        // Pre-existing non-sample KOC & booking owned by Thu Thảo.
+        $thaoKoc = Creator::create(['name' => 'KOC Cũ', 'tiktok_id' => 'thao.old', 'owner_id' => $thuThao->id, 'created_by' => $thuThao->id]);
+        $thaoBooking = Booking::create([
+            'code' => 'FH-OLD-0001',
+            'creator_id' => $thaoKoc->id,
+            'owner_id' => $thuThao->id,
+            'cooperation_month' => '2026-11-01',
+            'fee' => 500000,
+            'fee_type' => 'batch',
+            'promised_clips' => 1,
+            'sample_products' => [],
+            'sample_status' => 'sent',
+            'status' => 'active',
+        ]);
+
+        // Sample-sheet data previously synced under Thu Thảo by mistake.
+        Config::set('sample_sheets.owner_name', 'Thu Thảo');
+        app(SyncSampleSheets::class)->syncAll(localFiles: ['TEST_SHEET_FOREST' => $this->tempXlsx]);
+
+        $this->assertSame(4, Booking::where('owner_id', $thuThao->id)->count());
+        $this->assertSame(0, Booking::where('owner_id', $beDau->id)->count());
+
+        // Run the data-repair migration.
+        $migration = require database_path('migrations/2026_12_01_000002_reassign_sample_sheets_owner_to_be_dau.php');
+        $migration->up();
+
+        // Thu Thảo keeps ONLY her pre-existing booking & KOC; all 3 sample bookings & KOCs move to Bé Dâu.
+        $this->assertSame(1, Booking::where('owner_id', $thuThao->id)->count());
+        $this->assertSame($thuThao->id, $thaoBooking->fresh()->owner_id);
+        $this->assertSame($thuThao->id, $thaoKoc->fresh()->owner_id);
+        $this->assertSame(3, Booking::where('owner_id', $beDau->id)->count());
+        $this->assertSame($beDau->id, Creator::where('tiktok_id', 'nangoi3165')->firstOrFail()->owner_id);
+        $this->assertSame(0, SampleSheetSyncRun::where('owner_id', '!=', $beDau->id)->count());
     }
 
     public function test_dashboard_cache_remembers_and_flushes_on_mutation(): void
