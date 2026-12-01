@@ -409,14 +409,14 @@ final class SampleWorkbookReader
 
         foreach ($row as $col => $text) {
             $label = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $text)));
-            if ($label === 'stt' || str_contains($label, 'ngày')) {
+            if (str_contains($label, 'doanh thu')) {
+                $map['revenue'] = $col;
+            } elseif ($label === 'stt' || str_contains($label, 'ngày')) {
                 $map['date'] ??= $col;
             } elseif ($label === 'tài khoản' || $label === 'tai khoan') {
                 $map['handle'] = $col;
             } elseif (str_contains($label, 'người theo dõi') || str_contains($label, 'follower')) {
                 $map['followers'] = $col;
-            } elseif (str_contains($label, 'doanh thu')) {
-                $map['revenue'] = $col;
             } elseif ($label === 'trạng thái' || $label === 'trang thai') {
                 $map['status'] = $col;
             } elseif (str_contains($label, 'trạng thái đơn') || str_contains($label, 'trang thai don')) {
