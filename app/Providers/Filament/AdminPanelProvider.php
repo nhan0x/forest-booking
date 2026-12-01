@@ -3,7 +3,6 @@
 namespace App\Providers\Filament;
 
 use App\Modules\Booking\Application\SampleBrandWorkspace;
-use App\Modules\Booking\Presentation\Filament\Pages\SampleBrandWorkspacePage;
 use App\Modules\Booking\Presentation\Filament\Pages\SampleSheetSyncPage;
 use App\Modules\Booking\Presentation\Filament\Pages\SheetImportPage;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
@@ -52,7 +51,7 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode(false)
             ->sidebarWidth('235px')
             ->homeUrl(fn () => match (auth()->user()?->role) {
-                'staff' => SampleBrandWorkspace::isOwner(auth()->user()) ? SampleBrandWorkspacePage::getUrl() : Tasks::getUrl(),
+                'staff' => SampleBrandWorkspace::isOwner(auth()->user()) ? BookingResource::getUrl() : Tasks::getUrl(),
                 'finance' => PaymentRequestResource::getUrl(),
                 default => Overview::getUrl(),
             })
@@ -89,7 +88,6 @@ class AdminPanelProvider extends PanelProvider
                 Tasks::class,
                 CostReportPage::class,
                 SheetImportPage::class,
-                SampleBrandWorkspacePage::class,
                 SampleSheetSyncPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')

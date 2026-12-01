@@ -120,16 +120,24 @@ class BookingResource extends Resource
 
                     return in_array($r->creator_id, SampleBrandWorkspace::dualBrandCreatorIds($user), true) ? 'Nhận cả 2 Brand' : null;
                 }),
+            TextColumn::make('sample_product_names')->label('Sản phẩm')
+                ->visible(fn () => SampleBrandWorkspace::isOwner(auth()->user()))
+                ->state(fn (Booking $r) => implode(', ', SampleBrandWorkspace::productNamesOf($r)) ?: '—')
+                ->wrap(),
             TextColumn::make('owner.name')->label('Phụ trách')->visible(fn () => auth()->user()->role !== 'staff'),
-            TextColumn::make('fee')->label('Phí')->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.').'đ')->placeholder('Chưa rõ')->description(fn (Booking $r) => match ($r->fee_type) {
-                'batch' => 'cả đợt', 'clip' => 'mỗi clip', default => 'chưa rõ cách tính'
-            }),
+            TextColumn::make('fee')->label('Phí')
+                ->visible(fn () => ! SampleBrandWorkspace::isOwner(auth()->user()))
+                ->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.').'đ')->placeholder('Chưa rõ')->description(fn (Booking $r) => match ($r->fee_type) {
+                    'batch' => 'cả đợt', 'clip' => 'mỗi clip', default => 'chưa rõ cách tính'
+                }),
             TextColumn::make('stage')->label('Bước')->formatStateUsing(fn (BookingStage $state) => $state->label())->badge()->color(fn (Booking $r) => $r->is_overdue ? 'danger' : $r->stage->color())
                 ->description(fn (Booking $r) => collect([$r->sent_at ? 'Gửi '.$r->sent_at->format('d/m') : null, $r->air_deadline ? ($r->is_overdue ? 'Quá hạn ' : 'Hạn ').$r->air_deadline->format('d/m') : null])->filter()->implode(' · ') ?: null),
             TextColumn::make('progress')->label('Clip')->badge()->color(fn (Booking $r) => $r->promised_clips !== null && $r->videos->count() >= $r->promised_clips ? 'success' : 'info'),
-            TextColumn::make('payment_status')->label('Thanh toán')->badge()->color(fn (string $state) => match (true) {
-                str_starts_with($state, 'Đã trả một phần') => 'warning', str_starts_with($state, 'Đã trả') => 'success', $state === 'Chưa trả' => 'danger', default => 'gray'
-            }),
+            TextColumn::make('payment_status')->label('Thanh toán')
+                ->visible(fn () => ! SampleBrandWorkspace::isOwner(auth()->user()))
+                ->badge()->color(fn (string $state) => match (true) {
+                    str_starts_with($state, 'Đã trả một phần') => 'warning', str_starts_with($state, 'Đã trả') => 'success', $state === 'Chưa trả' => 'danger', default => 'gray'
+                }),
         ])->filters([
             SelectFilter::make('owner_id')->label('Nhân viên')->options(User::where('role', 'staff')->pluck('name', 'id'))->visible(fn () => auth()->user()->role !== 'staff'),
             SelectFilter::make('cooperation_month')->label('Tháng hợp tác')->options(fn () => Booking::select('cooperation_month')->distinct()->orderBy('cooperation_month')->pluck('cooperation_month', 'cooperation_month')->map(fn ($s) => Carbon::parse($s)->format('m/Y'))),

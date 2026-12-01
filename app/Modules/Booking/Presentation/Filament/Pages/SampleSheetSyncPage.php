@@ -27,6 +27,8 @@ class SampleSheetSyncPage extends Page
 
     protected static ?string $slug = 'sample-sheet-sync';
 
+    protected static bool $shouldRegisterNavigation = false;
+
     protected string $view = 'filament.pages.sample-sheet-sync';
 
     /** @var list<array<string, mixed>>|null */

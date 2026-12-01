@@ -5,28 +5,78 @@ namespace App\Modules\Booking\Presentation\Filament\Resources\BookingResource\Pa
 use App\Modules\Booking\Application\RebookBooking;
 use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Application\SaveBooking;
+use App\Modules\Booking\Application\SyncSampleSheets;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
 use App\Shared\Concerns\ReportsActionErrors;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
+use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
 use Filament\Schemas\Components\Tabs\Tab;
 use Illuminate\Database\Eloquent\Builder;
+use RuntimeException;
 
 class ManageBookings extends ManageRecords
 {
     protected static string $resource = BookingResource::class;
 
-    protected ?string $subheading = 'Mỗi dòng là một đợt hợp tác với một KOC. Bấm vào dòng để xem chi tiết, "Thêm video" khi KOC đã đăng clip.';
+    public function getSubheading(): ?string
+    {
+        if (SampleBrandWorkspace::isOwner(auth()->user())) {
+            $time = (string) config('sample_sheets.schedule_time', '22:00');
+
+            return "Forest Hair & Yoneya · Tự đồng bộ lúc {$time} mỗi tối.";
+        }
+
+        return 'Mỗi dòng là một đợt hợp tác với một KOC. Bấm vào dòng để xem chi tiết, "Thêm video" khi KOC đã đăng clip.';
+    }
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Thêm hợp tác')
+        $actions = [];
+
+        if (SampleBrandWorkspace::isOwner(auth()->user())) {
+            $actions[] = Action::make('syncSampleSheets')
+                ->label('Đồng bộ Sheet')
+                ->icon('heroicon-o-arrow-path')
+                ->color('gray')
+                ->action(function (): void {
+                    set_time_limit(180);
+                    try {
+                        $results = app(SyncSampleSheets::class)->syncAll(
+                            force: false,
+                            dryRun: false,
+                            triggeredBy: auth()->user(),
+                        );
+                    } catch (RuntimeException $e) {
+                        Notification::make()->danger()->title('Chưa đồng bộ được')->body($e->getMessage())->persistent()->send();
+
+                        return;
+                    }
+
+                    $newBookings = collect($results)->sum(fn (array $r) => $r['stats']['bookings_created'] ?? 0);
+                    $newVideos = collect($results)->sum(fn (array $r) => $r['stats']['videos_created'] ?? 0);
+                    $unchanged = collect($results)->every(fn (array $r) => $r['status'] === 'unchanged');
+
+                    if ($unchanged) {
+                        Notification::make()->info()->title('Sheet chưa có thay đổi mới')->send();
+
+                        return;
+                    }
+
+                    Notification::make()->success()->title('Đã đồng bộ xong')
+                        ->body("{$newBookings} đợt mới · {$newVideos} video mới")->send();
+                });
+        }
+
+        $actions[] = CreateAction::make()->label('Thêm hợp tác')
             ->modalHeading(fn (array $arguments) => filled($arguments['from'] ?? $arguments['creator'] ?? null) ? 'Book lại KOC · kiểm tra rồi lưu' : 'Thêm hợp tác mới')
             ->fillForm(fn (array $arguments) => app(RebookBooking::class)->prefill(auth()->user(), $arguments['from'] ?? null, $arguments['creator'] ?? null))
-            ->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data)))];
+            ->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data)));
+
+        return $actions;
     }
 
     /**
@@ -47,11 +97,11 @@ class ManageBookings extends ManageRecords
 
             $tabs = [
                 'all' => [Tab::make('Tất cả'), null],
-                'forest' => [Tab::make('Forest Hair')->badgeColor('success'), fn (Builder $q) => $q->whereIn('bookings.id', $forestIds ?: [0])],
-                'yoneya' => [Tab::make('Yoneya')->badgeColor('info'), fn (Builder $q) => $q->whereIn('bookings.id', $yoneyaIds ?: [0])],
-                'dual' => [Tab::make('KOC nhận 2 Brand')->badgeColor('warning'), fn (Builder $q) => $q->whereIn('bookings.creator_id', $dualCreatorIds ?: [0])],
-                'waiting' => [Tab::make('Chờ clip'), fn (Builder $q) => $q->where('status', 'active')->whereIn('stage', $waiting)],
-                'done' => [Tab::make('Hoàn tất'), fn (Builder $q) => $q->where('stage', BookingStage::Done->value)],
+                'forest' => [Tab::make('Forest Hair')->badgeColor('success'), fn (Builder $query) => $query->whereIn('bookings.id', $forestIds ?: [0])],
+                'yoneya' => [Tab::make('Yoneya')->badgeColor('info'), fn (Builder $query) => $query->whereIn('bookings.id', $yoneyaIds ?: [0])],
+                'dual' => [Tab::make('KOC nhận 2 Brand')->badgeColor('warning'), fn (Builder $query) => $query->whereIn('bookings.creator_id', $dualCreatorIds ?: [0])],
+                'waiting' => [Tab::make('Chờ clip'), fn (Builder $query) => $query->where('status', 'active')->whereIn('stage', $waiting)],
+                'done' => [Tab::make('Hoàn tất'), fn (Builder $query) => $query->where('stage', BookingStage::Done->value)],
             ];
 
             return collect($tabs)->map(function (array $entry) use ($count) {

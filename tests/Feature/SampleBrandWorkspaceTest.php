@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
-use App\Modules\Booking\Presentation\Filament\Pages\SampleBrandWorkspacePage;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource\Pages\ManageBookings;
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Modules\Content\Infrastructure\Persistence\Video;
@@ -29,26 +28,23 @@ class SampleBrandWorkspaceTest extends TestCase
         SampleBrandWorkspace::forgetCache();
     }
 
-    public function test_workspace_access_and_home_url_are_exclusive_to_be_dau_and_manager(): void
+    public function test_be_dau_lands_directly_on_unified_bookings_page(): void
     {
         $manager = User::factory()->create(['role' => 'manager', 'name' => 'Quản lý']);
         $beDau = User::factory()->create(['role' => 'staff', 'name' => 'Bé Dâu', 'email' => 'dau@forest.local']);
         $otherStaff = User::factory()->create(['role' => 'staff', 'name' => 'Thu Thảo', 'email' => 'thuthao@forest.local']);
 
         $this->actingAs($beDau);
-        $this->assertStringEndsWith('/admin/sample-workspace', filament()->getHomeUrl() ?? '');
-        $this->get('/admin/sample-workspace')->assertOk();
+        $this->assertStringEndsWith('/admin/bookings', filament()->getHomeUrl() ?? '');
 
         $this->actingAs($otherStaff);
         $this->assertStringEndsWith('/admin/tasks', filament()->getHomeUrl() ?? '');
-        $this->get('/admin/sample-workspace')->assertForbidden();
 
         $this->actingAs($manager);
         $this->assertStringEndsWith('/admin/overview', filament()->getHomeUrl() ?? '');
-        $this->get('/admin/sample-workspace')->assertForbidden();
     }
 
-    public function test_separates_two_brands_and_highlights_dual_brand_kocs(): void
+    public function test_unified_bookings_page_separates_two_brands_and_dual_brand_kocs_for_be_dau_only(): void
     {
         $beDau = User::factory()->create(['role' => 'staff', 'name' => 'Bé Dâu', 'email' => 'dau@forest.local']);
         $otherStaff = User::factory()->create(['role' => 'staff', 'name' => 'Thu An']);
@@ -81,7 +77,7 @@ class SampleBrandWorkspaceTest extends TestCase
             'ads_code' => '#TESTCODE1234567890123456=',
         ]);
 
-        Booking::create([
+        $bDualYoneya = Booking::create([
             'code' => 'SM-202611-0002',
             'external_key' => 'sample:yoneya:2026-11:maimalum28:2',
             'creator_id' => $dualKoc->id,
@@ -95,7 +91,7 @@ class SampleBrandWorkspaceTest extends TestCase
             'status' => 'active',
         ]);
 
-        Booking::create([
+        $bForest = Booking::create([
             'code' => 'SM-202611-0003',
             'creator_id' => $forestOnly->id,
             'owner_id' => $beDau->id,
@@ -108,7 +104,7 @@ class SampleBrandWorkspaceTest extends TestCase
             'status' => 'active',
         ]);
 
-        Booking::create([
+        $bYoneya = Booking::create([
             'code' => 'SM-202611-0004',
             'creator_id' => $yoneyaOnly->id,
             'owner_id' => $beDau->id,
@@ -121,38 +117,30 @@ class SampleBrandWorkspaceTest extends TestCase
             'status' => 'active',
         ]);
 
-        $workspace = app(SampleBrandWorkspace::class)->build($beDau);
-        $this->assertSame(4, $workspace['summary']['all']['bookings']);
-        $this->assertSame(2, $workspace['summary']['forest']['bookings']);
-        $this->assertSame(2, $workspace['summary']['yoneya']['bookings']);
-        $this->assertSame(1, $workspace['summary']['dual']['kocs']);
-        $this->assertSame('missing_yoneya', $workspace['dualKocs'][0]['status']['key']);
-
-        // Livewire workspace page switches between Brand list & Dual-brand matrix.
         $this->actingAs($beDau);
-        Livewire::test(SampleBrandWorkspacePage::class)
-            ->assertSee('Forest Hair')
-            ->assertSee('@maimalum28')
-            ->assertSee('@forest.only')
-            ->assertSee('@yoneya.only')
-            ->call('selectBrand', 'forest')
-            ->assertSee('@forest.only')
-            ->assertDontSee('@yoneya.only')
-            ->call('selectBrand', 'dual')
-            ->assertSee('Thiếu Yoneya')
-            ->assertSee('@maimalum28')
-            ->assertDontSee('@forest.only');
 
-        // ManageBookings shows 2-brand tabs ONLY for Bé Dâu, not other staff.
+        // ManageBookings shows 2-brand tabs + sync action + filters accurately for Bé Dâu.
         $beDauTabs = array_keys((new ManageBookings)->getTabs());
         $this->assertContains('forest', $beDauTabs);
         $this->assertContains('yoneya', $beDauTabs);
         $this->assertContains('dual', $beDauTabs);
 
+        Livewire::test(ManageBookings::class)
+            ->assertActionVisible('syncSampleSheets')
+            ->assertSee('Nhận cả 2 Brand')
+            ->set('activeTab', 'forest')
+            ->assertCanSeeTableRecords([$bDualForest, $bForest])
+            ->assertCanNotSeeTableRecords([$bDualYoneya, $bYoneya])
+            ->set('activeTab', 'dual')
+            ->assertCanSeeTableRecords([$bDualForest, $bDualYoneya])
+            ->assertCanNotSeeTableRecords([$bForest, $bYoneya]);
+
+        // Other staff keep standard Bookings UI with zero 2-brand clutter.
         $this->actingAs($otherStaff);
         $otherTabs = array_keys((new ManageBookings)->getTabs());
         $this->assertNotContains('forest', $otherTabs);
         $this->assertNotContains('yoneya', $otherTabs);
         $this->assertNotContains('dual', $otherTabs);
+        Livewire::test(ManageBookings::class)->assertActionDoesNotExist('syncSampleSheets');
     }
 }
