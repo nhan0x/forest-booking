@@ -3,6 +3,7 @@
 namespace App\Modules\Booking\Presentation\Filament\Pages;
 
 use App\Models\User;
+use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Application\SyncSampleSheets;
 use App\Modules\Booking\Infrastructure\Persistence\SampleSheetSyncRun;
 use Filament\Actions\Action;
@@ -36,24 +37,8 @@ class SampleSheetSyncPage extends Page
     public static function canAccess(): bool
     {
         $user = auth()->user();
-        if (! $user instanceof User) {
-            return false;
-        }
-        if ($user->role === 'manager') {
-            return true;
-        }
-        if ($user->role !== 'staff') {
-            return false;
-        }
 
-        $ownerEmail = trim((string) config('sample_sheets.owner_email', ''));
-        if ($ownerEmail !== '') {
-            return mb_strtolower($user->email) === mb_strtolower($ownerEmail);
-        }
-
-        $ownerName = trim((string) config('sample_sheets.owner_name', 'Bé Dâu'));
-
-        return mb_strtolower(trim($user->name)) === mb_strtolower($ownerName);
+        return $user instanceof User && ($user->role === 'manager' || SampleBrandWorkspace::isOwner($user));
     }
 
     public function getTitle(): string

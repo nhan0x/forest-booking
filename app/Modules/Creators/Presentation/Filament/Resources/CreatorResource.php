@@ -3,6 +3,7 @@
 namespace App\Modules\Creators\Presentation\Filament\Resources;
 
 use App\Models\User;
+use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
@@ -68,6 +69,12 @@ class CreatorResource extends Resource
                 ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('owner', fn ($owner) => $owner->where('name', 'like', '%'.$search.'%')->orWhere('zalo_name', 'like', '%'.$search.'%'))),
             TextColumn::make('tiktok_id')->label('ID TikTok')->searchable()
                 ->copyable()->copyMessage('Đã chép ID TikTok')->icon('heroicon-o-clipboard-document')->iconPosition('after')->color('gray'),
+            TextColumn::make('sample_brands')->label('Brand đang làm')
+                ->visible(fn () => SampleBrandWorkspace::isOwner(auth()->user()))
+                ->state(fn (Creator $r): array => SampleBrandWorkspace::brandsForCreator(auth()->user(), $r->id))
+                ->badge()
+                ->color(fn (string $state) => $state === SampleBrandWorkspace::BRAND_YONEYA ? 'info' : 'success')
+                ->description(fn (Creator $r): ?string => count(SampleBrandWorkspace::brandsForCreator(auth()->user(), $r->id)) >= 2 ? 'Nhận cả 2 Brand' : null),
             TextColumn::make('phone')->label('SĐT')
                 ->state(fn (Creator $r) => ContactCard::parse($r->contact)['phones'] ?: null)
                 ->listWithLineBreaks()->fontFamily('mono')->placeholder('Chưa có SĐT')

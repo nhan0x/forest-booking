@@ -3,6 +3,7 @@
 namespace App\Modules\Booking\Presentation\Filament\Resources\BookingResource\Pages;
 
 use App\Modules\Booking\Application\RebookBooking;
+use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Application\SaveBooking;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
@@ -35,8 +36,34 @@ class ManageBookings extends ManageRecords
      */
     public function getTabs(): array
     {
+        $user = auth()->user();
         $waiting = array_map(fn (BookingStage $s) => $s->value, BookingStage::waitingForClips());
-        $count = fn (callable $scope): int => $scope(Booking::visibleTo(auth()->user())->where('status', 'active'))->count();
+        $count = fn (callable $scope): int => $scope(Booking::visibleTo($user)->where('status', 'active'))->count();
+
+        if (SampleBrandWorkspace::isOwner($user)) {
+            $forestIds = SampleBrandWorkspace::bookingIdsForBrand($user, SampleBrandWorkspace::BRAND_FOREST);
+            $yoneyaIds = SampleBrandWorkspace::bookingIdsForBrand($user, SampleBrandWorkspace::BRAND_YONEYA);
+            $dualCreatorIds = SampleBrandWorkspace::dualBrandCreatorIds($user);
+
+            $tabs = [
+                'all' => [Tab::make('Tất cả'), null],
+                'forest' => [Tab::make('Forest Hair')->badgeColor('success'), fn (Builder $q) => $q->whereIn('bookings.id', $forestIds ?: [0])],
+                'yoneya' => [Tab::make('Yoneya')->badgeColor('info'), fn (Builder $q) => $q->whereIn('bookings.id', $yoneyaIds ?: [0])],
+                'dual' => [Tab::make('KOC nhận 2 Brand')->badgeColor('warning'), fn (Builder $q) => $q->whereIn('bookings.creator_id', $dualCreatorIds ?: [0])],
+                'waiting' => [Tab::make('Chờ clip'), fn (Builder $q) => $q->where('status', 'active')->whereIn('stage', $waiting)],
+                'done' => [Tab::make('Hoàn tất'), fn (Builder $q) => $q->where('stage', BookingStage::Done->value)],
+            ];
+
+            return collect($tabs)->map(function (array $entry) use ($count) {
+                [$tab, $scope] = $entry;
+                if (! $scope) {
+                    return $tab;
+                }
+
+                return $tab->modifyQueryUsing($scope)->badge(fn () => $count($scope) ?: null);
+            })->all();
+        }
+
         $tabs = [
             'all' => [Tab::make('Tất cả'), null],
             'waiting' => [Tab::make('Chờ clip'), fn (Builder $query) => $query->where('status', 'active')->whereIn('stage', $waiting)],

@@ -5,6 +5,7 @@ namespace App\Modules\Booking\Presentation\Filament\Resources;
 use App\Models\User;
 use App\Modules\Booking\Application\FindBookingConflicts;
 use App\Modules\Booking\Application\RebookBooking;
+use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Application\SaveBooking;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
@@ -106,6 +107,19 @@ class BookingResource extends Resource
         return $table->columns([
             TextColumn::make('creator.name')->label('KOC')->searchable(query: fn (Builder $query, string $search): Builder => $query->matchingSearch($search))->weight('medium')
                 ->description(fn (Booking $r) => '@'.$r->creator->tiktok_id.' · '.$r->code.' · '.$r->cooperation_month->format('m/Y')),
+            TextColumn::make('sample_brand')->label('Brand')
+                ->visible(fn () => SampleBrandWorkspace::isOwner(auth()->user()))
+                ->state(fn (Booking $r) => SampleBrandWorkspace::brandOf($r))
+                ->badge()
+                ->color(fn (string $state) => $state === SampleBrandWorkspace::BRAND_YONEYA ? 'info' : 'success')
+                ->description(function (Booking $r): ?string {
+                    $user = auth()->user();
+                    if (! $user || ! SampleBrandWorkspace::isOwner($user)) {
+                        return null;
+                    }
+
+                    return in_array($r->creator_id, SampleBrandWorkspace::dualBrandCreatorIds($user), true) ? 'Nhận cả 2 Brand' : null;
+                }),
             TextColumn::make('owner.name')->label('Phụ trách')->visible(fn () => auth()->user()->role !== 'staff'),
             TextColumn::make('fee')->label('Phí')->formatStateUsing(fn ($state) => number_format($state, 0, ',', '.').'đ')->placeholder('Chưa rõ')->description(fn (Booking $r) => match ($r->fee_type) {
                 'batch' => 'cả đợt', 'clip' => 'mỗi clip', default => 'chưa rõ cách tính'
