@@ -76,6 +76,11 @@ class SampleBrandWorkspacePage extends Page
         $this->mode = in_array($mode, ['list', 'dual'], true) ? $mode : 'list';
     }
 
+    public function selectClip(string $clip): void
+    {
+        $this->clip = in_array($clip, ['all', 'done', 'pending'], true) ? $clip : 'all';
+    }
+
     protected function getHeaderActions(): array
     {
         return [
