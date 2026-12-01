@@ -49,8 +49,8 @@ final class BookingOverview
         $start = CarbonImmutable::createFromFormat('!Y-m', $month)->startOfMonth();
         $end = $start->endOfMonth();
         $base = Booking::visibleTo($user)->when($owner, fn ($q) => $q->where('owner_id', $owner));
-        $cohort = (clone $base)->whereBetween('cooperation_month', [$start, $end])->with(['creator', 'owner', 'videos', 'payments'])->get();
-        $videos = Video::whereIn('booking_id', (clone $base)->select('id'))->whereBetween('published_at', [$start, $end])->with(['booking.creator', 'booking.owner'])->get();
+        $cohort = (clone $base)->whereBetween('cooperation_month', [$start->toDateString(), $end->toDateString()])->with(['creator', 'owner', 'videos', 'payments'])->get();
+        $videos = Video::whereIn('booking_id', (clone $base)->select('id'))->whereBetween('published_at', [$start->toDateString(), $end->toDateString()])->with(['booking.creator', 'booking.owner'])->get();
         $daily = $videos->groupBy(fn ($v) => $v->published_at->format('j'))->map->count();
         $lastDay = $start->isSameMonth(today()) ? today()->day : $start->daysInMonth;
         $peakDay = $daily->sortDesc()->keys()->first();

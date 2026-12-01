@@ -2,6 +2,7 @@
 
 namespace App\Providers\Filament;
 
+use App\Modules\Booking\Presentation\Filament\Pages\SampleSheetSyncPage;
 use App\Modules\Booking\Presentation\Filament\Pages\SheetImportPage;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingReviewResource;
@@ -86,6 +87,7 @@ class AdminPanelProvider extends PanelProvider
                 Tasks::class,
                 CostReportPage::class,
                 SheetImportPage::class,
+                SampleSheetSyncPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([

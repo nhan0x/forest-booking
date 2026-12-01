@@ -27,32 +27,45 @@ final class AdminDashboard
      */
     public function build(User $viewer, string $month, ?int $owner = null, ?string $day = null): array
     {
-        $start = CarbonImmutable::createFromFormat('!Y-m', $month)->startOfMonth();
-        $previous = $start->subMonthNoOverflow();
-        $report = $this->overview->get($viewer, $month, $owner);
-        $before = $this->overview->get($viewer, $previous->format('Y-m'), $owner);
-        $money = $this->costs->build($viewer, $month, $month, $owner, 'koc')['total'];
-        $byOwner = $this->costs->build($viewer, $month, $month, $owner, 'owner')['rows']->keyBy('label');
+        $resolvedDay = $day ?? today()->toDateString();
+        $cacheKey = implode(':', [
+            'admin',
+            $viewer->id,
+            $viewer->role,
+            $month,
+            $owner ?? 'all',
+            $resolvedDay,
+            today()->toDateString(),
+        ]);
 
-        return [
-            'month' => $start,
-            'actions' => $this->actions($viewer, $owner),
-            'kpis' => [
-                'bookings' => ['now' => $report['batchCount'], 'before' => $before['batchCount']],
-                'clips' => ['now' => $report['clipCount'], 'before' => $before['clipCount']],
-                'koc' => ['now' => $report['kocCount'], 'before' => $before['kocCount']],
-            ],
-            'money' => $money,
-            'pipeline' => $this->pipeline($report['bookings']),
-            'topKoc' => $this->topKoc($report['videos']),
-            'report' => $report,
-            'today' => $this->overview->day($viewer, $day ?? today()->toDateString(), $owner),
-            'staff' => $report['members']->map(fn (array $m) => [...$m,
-                'cost' => $byOwner[$m['name']]['cost'] ?? 0,
-                'gmv' => $byOwner[$m['name']]['gmv'] ?? 0,
-                'roas' => $byOwner[$m['name']]['roas'] ?? null,
-            ])->sortByDesc('clips')->values(),
-        ];
+        return DashboardCache::remember($cacheKey, function () use ($viewer, $month, $owner, $resolvedDay): array {
+            $start = CarbonImmutable::createFromFormat('!Y-m', $month)->startOfMonth();
+            $previous = $start->subMonthNoOverflow();
+            $report = $this->overview->get($viewer, $month, $owner);
+            $before = $this->overview->get($viewer, $previous->format('Y-m'), $owner);
+            $money = $this->costs->build($viewer, $month, $month, $owner, 'koc')['total'];
+            $byOwner = $this->costs->build($viewer, $month, $month, $owner, 'owner')['rows']->keyBy('label');
+
+            return [
+                'month' => $start,
+                'actions' => $this->actions($viewer, $owner),
+                'kpis' => [
+                    'bookings' => ['now' => $report['batchCount'], 'before' => $before['batchCount']],
+                    'clips' => ['now' => $report['clipCount'], 'before' => $before['clipCount']],
+                    'koc' => ['now' => $report['kocCount'], 'before' => $before['kocCount']],
+                ],
+                'money' => $money,
+                'pipeline' => $this->pipeline($report['bookings']),
+                'topKoc' => $this->topKoc($report['videos']),
+                'report' => $report,
+                'today' => $this->overview->day($viewer, $resolvedDay, $owner),
+                'staff' => $report['members']->map(fn (array $m) => [...$m,
+                    'cost' => $byOwner[$m['name']]['cost'] ?? 0,
+                    'gmv' => $byOwner[$m['name']]['gmv'] ?? 0,
+                    'roas' => $byOwner[$m['name']]['roas'] ?? null,
+                ])->sortByDesc('clips')->values(),
+            ];
+        });
     }
 
     /**
