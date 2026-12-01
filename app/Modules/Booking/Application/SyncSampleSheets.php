@@ -347,13 +347,17 @@ final class SyncSampleSheets
 
         $existingBooking = Booking::where('external_key', $externalKey)->first();
         $videoCount = count($entry['videos']);
-        $noteParts = array_filter([
-            'Nguồn: '.$source['label'],
-            $entry['requested_item'] ? 'Mẫu: '.$entry['requested_item'] : null,
-            $entry['followers'] ? 'Follower: '.$entry['followers'] : null,
-            $entry['revenue_30d'] ? 'GMV 30d: '.$entry['revenue_30d'] : null,
-        ]);
-        $notes = implode(' · ', $noteParts);
+        $requestedItem = $entry['requested_item'] ?: $entry['product_name'];
+        $sampleFields = [
+            'sample_followers' => $entry['followers'] ? mb_substr($entry['followers'], 0, 40) : null,
+            'sample_revenue_30d' => $entry['revenue_30d'] ? mb_substr($entry['revenue_30d'], 0, 60) : null,
+            'sample_product_code' => $entry['product_code'] ? mb_substr($entry['product_code'], 0, 60) : null,
+            'sample_requested_item' => $requestedItem ? mb_substr($requestedItem, 0, 160) : null,
+            'sample_order_status' => $entry['order_status'] ? mb_substr($entry['order_status'], 0, 80) : null,
+            'sample_tracking_status' => $entry['tracking_status'] ? mb_substr($entry['tracking_status'], 0, 80) : null,
+            'sample_live_count' => (int) ($entry['live_count'] ?? 0),
+        ];
+        $notes = 'Nguồn: '.$source['label'];
 
         $booking = $existingBooking;
         if (! $existingBooking) {
@@ -373,6 +377,7 @@ final class SyncSampleSheets
                     'sent_at' => $entry['approved_date'],
                     'status' => 'active',
                     'notes' => $notes,
+                    ...$sampleFields,
                 ]);
             }
         } else {
@@ -390,6 +395,11 @@ final class SyncSampleSheets
             }
             if ($videoCount > (int) $existingBooking->promised_clips) {
                 $updates['promised_clips'] = $videoCount;
+            }
+            foreach ($sampleFields as $field => $value) {
+                if ($value !== null && $value !== 0 && $existingBooking->{$field} !== $value) {
+                    $updates[$field] = $value;
+                }
             }
             if ($updates !== []) {
                 $stats['bookings_updated']++;

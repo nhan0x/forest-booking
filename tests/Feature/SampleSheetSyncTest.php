@@ -91,6 +91,15 @@ class SampleSheetSyncTest extends TestCase
         $this->assertSame('#A3ckcP3cI3eY6A56H7WRFvndPZ4s1VL4jLNfynXQZV+LMI0hlbJQmwa/INMb1hA=', $video->ads_code);
         $this->assertSame('https://www.tiktok.com/@nangoi3165/video/7710091556400762118', $video->url);
 
+        // Structured sheet fields are persisted onto bookings for Bé Dâu's custom UI.
+        $nangoiBooking = $video->booking->fresh();
+        $this->assertSame('1,9K', $nangoiBooking->sample_followers);
+        $this->assertSame('72tr', $nangoiBooking->sample_revenue_30d);
+        $this->assertSame('1737318631265699030', $nangoiBooking->sample_product_code);
+        $this->assertSame('DẦU GỘI 330ML', $nangoiBooking->sample_requested_item);
+        $this->assertSame('Đã hoàn thành', $nangoiBooking->sample_tracking_status);
+        $this->assertSame(2, $nangoiBooking->sample_live_count);
+
         // Second run with unchanged file is skipped via SHA-256 hash.
         $second = $sync->syncAll(localFiles: ['TEST_SHEET_FOREST' => $this->tempXlsx]);
         $this->assertSame('unchanged', $second[0]['status']);
@@ -229,7 +238,7 @@ XML);
         $zip->addFromString('xl/worksheets/sheet3.xml', $this->makeSheetXml([
             ['STT', 'Tài khoản', 'Trạng thái', 'LINK VIDEO', 'SỐ LƯỢNG VIDEO', 'SỐ LƯỢNG LIVE', 'MÃ SẢN PHẨM', 'MÃ SPARK ADS'],
             ['1', 'maimalum28', 'Đã hoàn thành', 'https://www.tiktok.com/@maimalum28/video/7712440779829988609?shop_region=VN  https://www.tiktok.com/@/video/7711706652805745927?shop_region=VN', '2', '#REF!', '1737318631265699030', ''],
-            ['2', 'nangoi3165', 'Đã hoàn thành', 'https://www.tiktok.com/@/video/7710091556400762118?shop_region=VN', '1', '#REF!', '1737318631265699030', '#A3ckcP3cI3eY6A56H7WRFvndPZ4s1VL4jLNfynXQZV+LMI0hlbJQmwa/INMb1hA=2,471 mẫu'],
+            ['2', 'nangoi3165', 'Đã hoàn thành', 'https://www.tiktok.com/@/video/7710091556400762118?shop_region=VN', '1', '2', '1737318631265699030', '#A3ckcP3cI3eY6A56H7WRFvndPZ4s1VL4jLNfynXQZV+LMI0hlbJQmwa/INMb1hA=2,471 mẫu'],
             ['', '', '', '', '147', '#REF!', '', ''],
         ]));
 

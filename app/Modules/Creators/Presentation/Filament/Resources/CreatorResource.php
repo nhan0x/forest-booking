@@ -66,6 +66,7 @@ class CreatorResource extends Resource
         return $table->columns([
             TextColumn::make('name')->label('KOC')->weight('medium')->searchable()->wrap(),
             TextColumn::make('owner.display_name')->label('Phụ trách')->placeholder('Chưa rõ')->wrap()->badge()->color(fn ($state) => $state ? 'gray' : 'warning')
+                ->visible(fn () => ! SampleBrandWorkspace::isOwner(auth()->user()))
                 ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('owner', fn ($owner) => $owner->where('name', 'like', '%'.$search.'%')->orWhere('zalo_name', 'like', '%'.$search.'%'))),
             TextColumn::make('tiktok_id')->label('ID TikTok')->searchable()
                 ->copyable()->copyMessage('Đã chép ID TikTok')->icon('heroicon-o-clipboard-document')->iconPosition('after')->color('gray'),

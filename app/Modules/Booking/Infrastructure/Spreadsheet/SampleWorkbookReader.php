@@ -26,10 +26,12 @@ final class SampleWorkbookReader
      *         product_code: ?string,
      *         product_name: ?string,
      *         requested_item: ?string,
+     *         order_status: ?string,
      *         followers: ?string,
      *         revenue_30d: ?string,
      *         approved_date: ?string,
      *         tracking_status: ?string,
+     *         live_count: int,
      *         videos: list<array{url: string, ads_code: ?string}>
      *     }>,
      *     stats: array{
@@ -352,6 +354,7 @@ final class SampleWorkbookReader
             $productCode = $this->extractProductCode($row, $cols['product_code']);
             $productName = $cols['product_name'] ? ($row[$cols['product_name']] ?? null) : null;
             $requestedItem = $cols['requested_item'] ? ($row[$cols['requested_item']] ?? null) : null;
+            $orderStatus = $cols['order_status'] ? ($row[$cols['order_status']] ?? null) : null;
             $followers = $cols['followers'] ? ($row[$cols['followers']] ?? null) : null;
             $revenue = $cols['revenue'] ? ($row[$cols['revenue']] ?? null) : null;
             $approvedDate = $cols['date'] ? $this->parseShortDate($row[$cols['date']] ?? '', $year) : null;
@@ -363,10 +366,12 @@ final class SampleWorkbookReader
                 'product_code' => $productCode,
                 'product_name' => $productName ? trim(preg_replace('/\s+/u', ' ', $productName)) : null,
                 'requested_item' => $requestedItem ? trim(preg_replace('/\s+/u', ' ', $requestedItem)) : null,
+                'order_status' => $orderStatus ? trim(preg_replace('/\s+/u', ' ', $orderStatus)) : null,
                 'followers' => $followers ? trim(preg_replace('/\s+/u', ' ', $followers)) : null,
                 'revenue_30d' => $revenue ? trim(preg_replace('/\s+/u', ' ', $revenue)) : null,
                 'approved_date' => $approvedDate,
                 'tracking_status' => null,
+                'live_count' => 0,
                 'videos' => [],
             ];
         }
@@ -382,6 +387,7 @@ final class SampleWorkbookReader
      *     followers: ?int,
      *     revenue: ?int,
      *     status: ?int,
+     *     order_status: ?int,
      *     product_code: list<int>,
      *     product_name: ?int,
      *     requested_item: ?int
@@ -395,6 +401,7 @@ final class SampleWorkbookReader
             'followers' => null,
             'revenue' => null,
             'status' => null,
+            'order_status' => null,
             'product_code' => [],
             'product_name' => null,
             'requested_item' => null,
@@ -412,6 +419,8 @@ final class SampleWorkbookReader
                 $map['revenue'] = $col;
             } elseif ($label === 'trạng thái' || $label === 'trang thai') {
                 $map['status'] = $col;
+            } elseif (str_contains($label, 'trạng thái đơn') || str_contains($label, 'trang thai don')) {
+                $map['order_status'] = $col;
             } elseif (str_contains($label, 'id sản phẩm') || str_contains($label, 'mã sản phẩm')) {
                 $map['product_code'][] = $col;
             } elseif ($label === 'ghi chú') {
@@ -478,11 +487,14 @@ final class SampleWorkbookReader
 
             $productCode = $this->extractProductCode($row, $cols['product_code'] ? [$cols['product_code']] : []);
             $status = $cols['status'] ? ($row[$cols['status']] ?? null) : null;
+            $liveRaw = $cols['live_count'] ? ($row[$cols['live_count']] ?? '') : '';
+            $liveCount = is_numeric($liveRaw) ? max(0, (int) round((float) $liveRaw)) : 0;
 
             $result[] = [
                 'tiktok_id' => $handle,
                 'product_code' => $productCode,
                 'status' => $status,
+                'live_count' => $liveCount,
                 'videos' => $videos,
             ];
         }
@@ -492,7 +504,7 @@ final class SampleWorkbookReader
 
     /**
      * @param  array<int, string>  $row
-     * @return array{handle: ?int, status: ?int, links: ?int, product_code: ?int, spark_ads: ?int}
+     * @return array{handle: ?int, status: ?int, links: ?int, product_code: ?int, spark_ads: ?int, live_count: ?int}
      */
     private function mapTrackingHeaders(array $row): array
     {
@@ -502,6 +514,7 @@ final class SampleWorkbookReader
             'links' => null,
             'product_code' => null,
             'spark_ads' => null,
+            'live_count' => null,
         ];
 
         foreach ($row as $col => $text) {
@@ -516,6 +529,8 @@ final class SampleWorkbookReader
                 $map['product_code'] = $col;
             } elseif (str_contains($label, 'spark')) {
                 $map['spark_ads'] = $col;
+            } elseif (str_contains($label, 'live')) {
+                $map['live_count'] = $col;
             }
         }
 
@@ -572,6 +587,10 @@ final class SampleWorkbookReader
 
             if ($track['status']) {
                 $entries[$targetIdx]['tracking_status'] = $track['status'];
+            }
+
+            if ($track['live_count'] > 0) {
+                $entries[$targetIdx]['live_count'] = max((int) $entries[$targetIdx]['live_count'], $track['live_count']);
             }
 
             if ($track['videos'] !== []) {

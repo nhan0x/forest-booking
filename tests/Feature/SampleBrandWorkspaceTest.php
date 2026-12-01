@@ -4,14 +4,17 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Modules\Booking\Application\SampleBrandWorkspace;
+use App\Modules\Booking\Application\SaveBooking;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource\Pages\ManageBookings;
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
+use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Config;
+use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -119,11 +122,12 @@ class SampleBrandWorkspaceTest extends TestCase
 
         $this->actingAs($beDau);
 
-        // ManageBookings shows 2-brand tabs + sync action + filters accurately for Bé Dâu.
+        // ManageBookings shows 2-brand tabs + missing_spark tab + sync action + filters accurately for Bé Dâu.
         $beDauTabs = array_keys((new ManageBookings)->getTabs());
         $this->assertContains('forest', $beDauTabs);
         $this->assertContains('yoneya', $beDauTabs);
         $this->assertContains('dual', $beDauTabs);
+        $this->assertContains('missing_spark', $beDauTabs);
 
         Livewire::test(ManageBookings::class)
             ->assertActionVisible('syncSampleSheets')
@@ -141,6 +145,64 @@ class SampleBrandWorkspaceTest extends TestCase
         $this->assertNotContains('forest', $otherTabs);
         $this->assertNotContains('yoneya', $otherTabs);
         $this->assertNotContains('dual', $otherTabs);
+        $this->assertNotContains('missing_spark', $otherTabs);
         Livewire::test(ManageBookings::class)->assertActionDoesNotExist('syncSampleSheets');
+    }
+
+    public function test_be_dau_can_create_sample_booking_and_video_with_sheet_fields_while_other_staff_keep_strict_rules(): void
+    {
+        $beDau = User::factory()->create(['role' => 'staff', 'name' => 'Bé Dâu', 'email' => 'dau@forest.local']);
+        $otherStaff = User::factory()->create(['role' => 'staff', 'name' => 'Thu An', 'email' => 'thuan@forest.local']);
+        $forestProduct = Product::where('brand', 'Forest Hair')->firstOrFail();
+        $koc = Creator::create(['name' => 't.trang.94', 'tiktok_id' => 't.trang.94', 'owner_id' => $beDau->id]);
+
+        // Bé Dâu can create a sample booking without fee/fee_type/promised_clips, and sheet fields are saved cleanly.
+        $this->actingAs($beDau);
+        $booking = app(SaveBooking::class)->handle([
+            'creator_id' => $koc->id,
+            'cooperation_month' => '2026-12',
+            'sample_products' => [$forestProduct->id],
+            'sample_status' => 'sent',
+            'sample_followers' => '9,2K',
+            'sample_revenue_30d' => '110,23tr',
+            'sample_requested_item' => 'COMBO GỘI XẢ 100ML',
+            'sample_order_status' => 'Đã giao',
+            'sample_tracking_status' => 'Đã hoàn thành',
+            'sample_live_count' => 1,
+        ]);
+
+        $this->assertSame(0, $booking->fee);
+        $this->assertSame('batch', $booking->fee_type);
+        $this->assertSame(1, $booking->promised_clips);
+        $this->assertNull($booking->air_deadline);
+        $this->assertSame('9,2K', $booking->sample_followers);
+        $this->assertSame('110,23tr', $booking->sample_revenue_30d);
+        $this->assertSame('COMBO GỘI XẢ 100ML', $booking->sample_requested_item);
+        $this->assertSame('Đã giao', $booking->sample_order_status);
+        $this->assertSame('Đã hoàn thành', $booking->sample_tracking_status);
+        $this->assertSame(1, $booking->sample_live_count);
+        $this->assertSame($forestProduct->sku, $booking->sample_product_code);
+
+        // Bé Dâu can save a video without published_at (matching Tracking sheet).
+        $video = app(SaveVideo::class)->handle([
+            'booking_id' => $booking->id,
+            'url' => 'https://www.tiktok.com/@t.trang.94/video/7710790413631753492',
+            'product_id' => $forestProduct->id,
+            'published_at' => null,
+            'ads_code' => '#TESTSPARKCODE12345678901234=',
+        ]);
+        $this->assertNull($video->published_at);
+
+        // Other staff still MUST provide fee, fee_type, and promised_clips.
+        $this->actingAs($otherStaff);
+        $otherKoc = Creator::create(['name' => 'KOC Khác', 'tiktok_id' => 'koc.khac', 'owner_id' => $otherStaff->id]);
+
+        $this->expectException(ValidationException::class);
+        app(SaveBooking::class)->handle([
+            'creator_id' => $otherKoc->id,
+            'cooperation_month' => '2026-12',
+            'sample_products' => [$forestProduct->id],
+            'sample_status' => 'pending',
+        ]);
     }
 }

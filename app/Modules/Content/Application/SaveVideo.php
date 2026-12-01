@@ -2,6 +2,7 @@
 
 namespace App\Modules\Content\Application;
 
+use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use Illuminate\Support\Facades\DB;
@@ -16,9 +17,10 @@ final class SaveVideo
     public function handle(array $data, ?Video $video = null): Video
     {
         $video ? Gate::authorize('update', $video) : Gate::authorize('create', Video::class);
+        $isSampleOwner = SampleBrandWorkspace::isOwner(auth()->user());
         $data = Validator::make($data, [
             'booking_id' => ['required', 'integer', 'exists:bookings,id'], 'url' => ['required', 'url:https', 'max:2000'],
-            'product_id' => ['required', 'integer', 'exists:products,id'], 'published_at' => ['required', 'date'],
+            'product_id' => ['required', 'integer', 'exists:products,id'], 'published_at' => [$isSampleOwner ? 'nullable' : 'required', 'date'],
             'ads_code' => ['nullable', 'string', 'max:2000'], 'clip_fee' => ['nullable', 'integer', 'min:0'],
         ])->validate();
         $url = trim($data['url']);

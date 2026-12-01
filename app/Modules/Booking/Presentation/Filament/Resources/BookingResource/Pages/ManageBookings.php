@@ -57,6 +57,7 @@ class ManageBookings extends ManageRecords
                     }
 
                     $newBookings = collect($results)->sum(fn (array $r) => $r['stats']['bookings_created'] ?? 0);
+                    $updatedBookings = collect($results)->sum(fn (array $r) => $r['stats']['bookings_updated'] ?? 0);
                     $newVideos = collect($results)->sum(fn (array $r) => $r['stats']['videos_created'] ?? 0);
                     $unchanged = collect($results)->every(fn (array $r) => $r['status'] === 'unchanged');
 
@@ -66,13 +67,26 @@ class ManageBookings extends ManageRecords
                         return;
                     }
 
+                    $parts = array_filter([
+                        "{$newBookings} đợt mới",
+                        $updatedBookings > 0 ? "{$updatedBookings} đợt cập nhật" : null,
+                        "{$newVideos} video mới",
+                    ]);
+
                     Notification::make()->success()->title('Đã đồng bộ xong')
-                        ->body("{$newBookings} đợt mới · {$newVideos} video mới")->send();
+                        ->body(implode(' · ', $parts))->send();
                 });
         }
 
-        $actions[] = CreateAction::make()->label('Thêm hợp tác')
-            ->modalHeading(fn (array $arguments) => filled($arguments['from'] ?? $arguments['creator'] ?? null) ? 'Book lại KOC · kiểm tra rồi lưu' : 'Thêm hợp tác mới')
+        $actions[] = CreateAction::make()
+            ->label(fn () => SampleBrandWorkspace::isOwner(auth()->user()) ? 'Thêm hàng mẫu' : 'Thêm hợp tác')
+            ->modalHeading(function (array $arguments): string {
+                if (filled($arguments['from'] ?? $arguments['creator'] ?? null)) {
+                    return 'Book lại KOC · kiểm tra rồi lưu';
+                }
+
+                return SampleBrandWorkspace::isOwner(auth()->user()) ? 'Thêm KOC hàng mẫu mới' : 'Thêm hợp tác mới';
+            })
             ->fillForm(fn (array $arguments) => app(RebookBooking::class)->prefill(auth()->user(), $arguments['from'] ?? null, $arguments['creator'] ?? null))
             ->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data)));
 
@@ -101,6 +115,7 @@ class ManageBookings extends ManageRecords
                 'yoneya' => [Tab::make('Yoneya')->badgeColor('info'), fn (Builder $query) => $query->whereIn('bookings.id', $yoneyaIds ?: [0])],
                 'dual' => [Tab::make('KOC nhận 2 Brand')->badgeColor('warning'), fn (Builder $query) => $query->whereIn('bookings.creator_id', $dualCreatorIds ?: [0])],
                 'waiting' => [Tab::make('Chờ clip'), fn (Builder $query) => $query->where('status', 'active')->whereIn('stage', $waiting)],
+                'missing_spark' => [Tab::make('Thiếu mã Spark')->badgeColor('warning'), fn (Builder $query) => $query->where('status', 'active')->whereHas('videos')->whereDoesntHave('videos', fn (Builder $v) => $v->whereNotNull('ads_code')->where('ads_code', '!=', ''))],
                 'done' => [Tab::make('Hoàn tất'), fn (Builder $query) => $query->where('stage', BookingStage::Done->value)],
             ];
 

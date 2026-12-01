@@ -19,9 +19,17 @@ final class SaveBooking
     public function handle(array $data, ?Booking $booking = null): Booking
     {
         $booking ? Gate::authorize('update', $booking) : Gate::authorize('create', Booking::class);
+        $isSampleOwner = SampleBrandWorkspace::isOwner(auth()->user());
         $data['status'] ??= $booking?->status ?? 'active';
         if (auth()->user()->role === 'staff') {
             $data['owner_id'] = $booking?->owner_id ?? auth()->id();
+        }
+        if ($isSampleOwner) {
+            $data['fee'] ??= $booking?->fee ?? 0;
+            $data['fee_type'] ??= $booking?->fee_type ?? 'batch';
+            $data['promised_clips'] ??= $booking?->promised_clips ?? 1;
+            $data['sample_status'] ??= $booking?->sample_status ?? 'sent';
+            $data['sample_live_count'] = isset($data['sample_live_count']) && $data['sample_live_count'] !== '' ? (int) $data['sample_live_count'] : ($booking?->sample_live_count ?? 0);
         }
         if (preg_match('/^\d{4}-\d{2}$/', (string) ($data['cooperation_month'] ?? ''))) {
             $data['cooperation_month'] .= '-01';
@@ -33,6 +41,13 @@ final class SaveBooking
             'sample_products.*' => ['integer', 'exists:products,id'], 'sample_status' => ['required', 'in:pending,sent'],
             'sent_at' => ['nullable', 'date'], 'status' => ['required', 'in:active,cancelled'], 'notes' => ['nullable', 'string', 'max:10000'],
             'air_deadline' => ['nullable', 'date'], 'awaiting_demo' => ['nullable', 'boolean'], 'acknowledge_conflict' => ['nullable', 'boolean'],
+            'sample_followers' => ['nullable', 'string', 'max:40'],
+            'sample_revenue_30d' => ['nullable', 'string', 'max:60'],
+            'sample_product_code' => ['nullable', 'string', 'max:60'],
+            'sample_requested_item' => ['nullable', 'string', 'max:160'],
+            'sample_order_status' => ['nullable', 'string', 'max:80'],
+            'sample_tracking_status' => ['nullable', 'string', 'max:80'],
+            'sample_live_count' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ], ['fee.required' => 'Nhập phí đã thỏa thuận (0 nếu freecast).', 'fee_type.required' => 'Chọn phí tính cả đợt hay mỗi clip.'])->validate();
         if (! User::whereKey($data['owner_id'])->where('role', 'staff')->exists()) {
             throw ValidationException::withMessages(['data.owner_id' => 'Chọn nhân viên phụ trách.']);
@@ -48,7 +63,10 @@ final class SaveBooking
         }
         $data['cooperation_month'] = Carbon::parse($data['cooperation_month'])->startOfMonth()->toDateString();
         $data['sample_products'] = array_values(array_map('intval', $data['sample_products']));
-        if ($data['sample_status'] === 'sent' && empty($data['air_deadline'])) {
+        if ($isSampleOwner && blank($data['sample_product_code'] ?? null)) {
+            $data['sample_product_code'] = SampleBrandWorkspace::defaultProductCodeFor($data['sample_products'][0] ?? null);
+        }
+        if ($data['sample_status'] === 'sent' && empty($data['air_deadline']) && ! $isSampleOwner) {
             $data['air_deadline'] = $booking?->air_deadline?->toDateString() ?? Carbon::parse($data['sent_at'])->addDays(BookingStage::DEFAULT_AIR_DAYS)->toDateString();
         }
         $data['awaiting_demo'] = (bool) ($data['awaiting_demo'] ?? $booking?->awaiting_demo ?? false);

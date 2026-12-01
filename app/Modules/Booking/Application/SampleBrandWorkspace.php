@@ -18,10 +18,56 @@ final class SampleBrandWorkspace
 
     public const BRAND_YONEYA = 'Yoneya';
 
+    /** @var list<string> */
+    public const COMMON_REQUESTED_ITEMS = [
+        'COMBO GỘI XẢ 100ML',
+        'DẦU GỘI 330ML',
+        'Ủ 30ml',
+        'KEM Ủ TÓC TẶNG DẦU DƯỠNG',
+    ];
+
+    /** @var list<string> */
+    public const COMMON_PRODUCT_CODES = [
+        '1737318631265699030',
+        '1729633393767450838',
+        '1731561764370549700',
+        '1731022016370019268',
+    ];
+
+    /** @var array<string, string> */
+    public const TRACKING_STATUS_OPTIONS = [
+        'Đã hoàn thành' => 'Đã hoàn thành',
+        'Chưa lên video' => 'Chưa lên video',
+        'Hủy đơn' => 'Hủy đơn',
+    ];
+
     /**
      * @return array<int, Product>
      */
     private static ?array $productsById = null;
+
+    /**
+     * Product select options scoped to Bé Dâu's two brands (Forest Hair & Yoneya).
+     *
+     * @param  list<int>  $keep
+     * @return array<string, array<int, string>>
+     */
+    public static function productOptions(array $keep = []): array
+    {
+        $all = Product::options($keep);
+        $filtered = array_intersect_key($all, array_flip([self::BRAND_FOREST, self::BRAND_YONEYA]));
+
+        return $filtered !== [] ? $filtered : $all;
+    }
+
+    public static function defaultProductCodeFor(?int $productId): ?string
+    {
+        if (! $productId) {
+            return null;
+        }
+
+        return self::productsById()[$productId]?->sku ?: null;
+    }
 
     public static function isOwner(?User $user): bool
     {
