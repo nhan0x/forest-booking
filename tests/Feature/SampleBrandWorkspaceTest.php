@@ -131,7 +131,7 @@ class SampleBrandWorkspaceTest extends TestCase
         // Livewire workspace page switches between Brand list & Dual-brand matrix.
         $this->actingAs($beDau);
         Livewire::test(SampleBrandWorkspacePage::class)
-            ->assertSee('Không gian làm việc 2 Brand · Bé Dâu')
+            ->assertSee('Forest Hair')
             ->assertSee('@maimalum28')
             ->assertSee('@forest.only')
             ->assertSee('@yoneya.only')
@@ -139,8 +139,7 @@ class SampleBrandWorkspaceTest extends TestCase
             ->assertSee('@forest.only')
             ->assertDontSee('@yoneya.only')
             ->call('selectBrand', 'dual')
-            ->assertSee('Đối chiếu KOC nhận cả 2 Brand')
-            ->assertSee('Thiếu clip Yoneya')
+            ->assertSee('Thiếu Yoneya')
             ->assertSee('@maimalum28')
             ->assertDontSee('@forest.only');
 

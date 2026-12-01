@@ -85,7 +85,7 @@ class SampleBrandWorkspacePage extends Page
     {
         return [
             Action::make('syncNow')
-                ->label('Đồng bộ Sheet ngay')
+                ->label('Đồng bộ')
                 ->icon('heroicon-o-arrow-path')
                 ->color('primary')
                 ->action(function (): void {
@@ -107,20 +107,14 @@ class SampleBrandWorkspacePage extends Page
                     $unchanged = collect($results)->every(fn (array $r) => $r['status'] === 'unchanged');
 
                     if ($unchanged) {
-                        Notification::make()->info()->title('Sheet chưa có thay đổi mới')->send();
+                        Notification::make()->info()->title('Chưa có thay đổi mới')->send();
 
                         return;
                     }
 
-                    Notification::make()->success()->title('Đã đồng bộ 2 Sheet xong')
-                        ->body("{$newBookings} đợt mới · {$newVideos} video mới.")->send();
+                    Notification::make()->success()->title('Đã đồng bộ')
+                        ->body("{$newBookings} đợt mới · {$newVideos} video mới")->send();
                 }),
-
-            Action::make('openBookings')
-                ->label('Mở bảng Hợp tác')
-                ->icon('heroicon-o-briefcase')
-                ->color('gray')
-                ->url(BookingResource::getUrl()),
         ];
     }
 
