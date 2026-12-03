@@ -16,7 +16,7 @@ use Throwable;
  */
 final class DashboardCache
 {
-    private const VERSION_KEY = 'forest:dashboard:v2:version';
+    private const VERSION_KEY = 'forest:dashboard:v3:version';
 
     public static function version(): int
     {
@@ -53,7 +53,7 @@ final class DashboardCache
         }
 
         try {
-            $key = 'forest:dashboard:v2:'.self::version().':'.$scope;
+            $key = 'forest:dashboard:v3:'.self::version().':'.$scope;
 
             return Cache::remember($key, $ttl, $callback);
         } catch (Throwable $e) {

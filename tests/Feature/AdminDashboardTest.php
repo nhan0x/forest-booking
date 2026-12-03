@@ -6,9 +6,11 @@ use App\Models\User;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use App\Modules\Reporting\Application\AdminDashboard;
+use App\Modules\Reporting\Application\DashboardCache;
 use App\Modules\Reporting\Presentation\Filament\Pages\Overview;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -100,17 +102,29 @@ class AdminDashboardTest extends TestCase
     public function test_dashboard_payload_is_lightweight_and_redis_serializable(): void
     {
         $month = today()->format('Y-m');
+        $day = today()->toDateString();
         $b = $this->booking('redis.koc', $month);
-        $this->clips($b, 1, today()->toDateString());
+        $this->clips($b, 1, $day);
 
-        $payload = app(AdminDashboard::class)->build($this->manager, $month);
+        $payload = app(AdminDashboard::class)->build($this->manager, $month, null, $day);
 
         $this->assertArrayNotHasKey('bookings', $payload['report']);
         $this->assertArrayNotHasKey('videos', $payload['report']);
         $this->assertArrayNotHasKey('reminders', $payload['report']);
 
-        $roundTripped = unserialize(serialize($payload));
-        $this->assertSame($payload['kpis'], $roundTripped['kpis']);
-        $this->assertSame($payload['report']['clipCount'], $roundTripped['report']['clipCount']);
+        // Simulate Laravel 13 Redis cache unserialization (allowed_classes => false).
+        $cacheKey = 'forest:dashboard:v3:'.DashboardCache::version().':'.implode(':', [
+            'admin', $this->manager->id, $this->manager->role, $month, 'all', $day, $day,
+        ]);
+        $rawCached = Cache::get($cacheKey);
+        $this->assertIsArray($rawCached);
+        $roundTripped = unserialize(serialize($rawCached), ['allowed_classes' => false]);
+        Cache::put($cacheKey, $roundTripped, 300);
+
+        $this->actingAs($this->manager);
+        Livewire::test(Overview::class)
+            ->assertSee('Chào Quản lý')
+            ->callAction('export')
+            ->assertFileDownloaded('forest-video-booking-'.$month.'.xlsx');
     }
 }

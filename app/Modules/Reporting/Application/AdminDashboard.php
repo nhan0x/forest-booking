@@ -38,32 +38,18 @@ final class AdminDashboard
             today()->toDateString(),
         ]);
 
-        return DashboardCache::remember($cacheKey, function () use ($viewer, $month, $owner, $resolvedDay): array {
+        $cached = DashboardCache::remember($cacheKey, function () use ($viewer, $month, $owner, $resolvedDay): array {
             $start = CarbonImmutable::createFromFormat('!Y-m', $month)->startOfMonth();
             $previous = $start->subMonthNoOverflow();
             $report = $this->overview->get($viewer, $month, $owner);
             $before = $this->overview->get($viewer, $previous->format('Y-m'), $owner);
             $money = $this->costs->build($viewer, $month, $month, $owner, 'koc')['total'];
             $byOwner = $this->costs->build($viewer, $month, $month, $owner, 'owner')['rows']->keyBy('label');
+            $today = $this->overview->day($viewer, $resolvedDay, $owner);
 
-            $cacheableReport = [
-                'missingDates' => $report['missingDates'],
-                'daily' => $report['daily'],
-                'days' => $report['days'],
-                'members' => $report['members'],
-                'batchCount' => $report['batchCount'],
-                'clipCount' => $report['clipCount'],
-                'kocCount' => $report['kocCount'],
-                'balance' => $report['balance'],
-                'unknown' => $report['unknown'],
-                'missingAds' => $report['missingAds'],
-                'paid' => $report['paid'],
-                'dateLabel' => $report['dateLabel'],
-                'rhythm' => $report['rhythm'],
-            ];
-
+            // Cache only plain PHP arrays/scalars (Laravel 13 unserializes cache with allowed_classes=false).
             return [
-                'month' => $start,
+                'month_iso' => $start->toDateString(),
                 'actions' => $this->actions($viewer, $owner),
                 'kpis' => [
                     'bookings' => ['now' => $report['batchCount'], 'before' => $before['batchCount']],
@@ -73,15 +59,52 @@ final class AdminDashboard
                 'money' => $money,
                 'pipeline' => $this->pipeline($report['bookings']),
                 'topKoc' => $this->topKoc($report['videos']),
-                'report' => $cacheableReport,
-                'today' => $this->overview->day($viewer, $resolvedDay, $owner),
+                'report' => [
+                    'missingDates' => $report['missingDates'],
+                    'daily' => $report['daily']->all(),
+                    'days' => $report['days'],
+                    'members' => $report['members']->all(),
+                    'batchCount' => $report['batchCount'],
+                    'clipCount' => $report['clipCount'],
+                    'kocCount' => $report['kocCount'],
+                    'balance' => $report['balance'],
+                    'unknown' => $report['unknown'],
+                    'missingAds' => $report['missingAds'],
+                    'paid' => $report['paid'],
+                    'dateLabel' => $report['dateLabel'],
+                    'rhythm' => $report['rhythm'],
+                ],
+                'today' => [
+                    'date' => $today['date'],
+                    'rows' => $today['rows']->all(),
+                    'total' => $today['total'],
+                ],
                 'staff' => $report['members']->map(fn (array $m) => [...$m,
                     'cost' => $byOwner[$m['name']]['cost'] ?? 0,
                     'gmv' => $byOwner[$m['name']]['gmv'] ?? 0,
                     'roas' => $byOwner[$m['name']]['roas'] ?? null,
-                ])->sortByDesc('clips')->values(),
+                ])->sortByDesc('clips')->values()->all(),
             ];
         });
+
+        return [
+            'month' => CarbonImmutable::parse($cached['month_iso']),
+            'actions' => $cached['actions'],
+            'kpis' => $cached['kpis'],
+            'money' => $cached['money'],
+            'pipeline' => $cached['pipeline'],
+            'topKoc' => $cached['topKoc'],
+            'report' => [
+                ...$cached['report'],
+                'daily' => collect($cached['report']['daily']),
+                'members' => collect($cached['report']['members']),
+            ],
+            'today' => [
+                ...$cached['today'],
+                'rows' => collect($cached['today']['rows']),
+            ],
+            'staff' => collect($cached['staff']),
+        ];
     }
 
     /**

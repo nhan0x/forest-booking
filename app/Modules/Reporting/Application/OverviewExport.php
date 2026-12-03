@@ -45,8 +45,8 @@ final class OverviewExport
             'headers' => ['STT', 'Tên KOC', 'ID TikTok', 'Mã ads', 'Link video', 'Sản phẩm', 'Ngày đăng', 'Mã đợt', 'Phụ trách'],
             'widths' => [6, 24, 22, 74, 62, 24, 13, 20, 20],
             'rows' => $videos->values()->map(fn (Video $v, int $i) => [
-                $i + 1, $v->booking->creator->name, '@'.$v->booking->creator->tiktok_id, trim((string) $v->ads_code), $v->url,
-                $v->product?->name, $v->published_at?->format('d/m/Y'), $v->booking->code, $v->booking->owner?->name,
+                $i + 1, $v->booking?->creator?->name, '@'.($v->booking?->creator?->tiktok_id ?? ''), trim((string) $v->ads_code), $v->url,
+                $v->product?->name, $v->published_at?->format('d/m/Y'), $v->booking?->code, $v->booking?->owner?->name,
             ])->all(),
         ];
     }
@@ -60,7 +60,7 @@ final class OverviewExport
     {
         $start = CarbonImmutable::createFromFormat('!Y-m', $month)->startOfMonth();
         $bookings = Booking::visibleTo($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner))
-            ->whereBetween('cooperation_month', [$start, $start->endOfMonth()])
+            ->whereBetween('cooperation_month', [$start->toDateString(), $start->endOfMonth()->toDateString()])
             ->with(['creator', 'owner', 'videos', 'payments'])->get()
             ->sortBy([fn (Booking $a, Booking $b) => [$a->owner?->name, $a->id] <=> [$b->owner?->name, $b->id]]);
         $products = Product::pluck('name', 'id');
@@ -70,7 +70,7 @@ final class OverviewExport
             'headers' => ['STT', 'Mã đợt', 'Phụ trách', 'Tên KOC', 'ID TikTok', 'Sản phẩm gửi mẫu', 'Phí thỏa thuận (đ)', 'Phí tính theo', 'Số clip hẹn', 'Số clip đã đăng', 'Ngày gửi mẫu', 'Hạn air', 'Bước', 'Thanh toán', 'Đã trả (đ)', 'Còn thiếu (đ)', 'Ghi chú'],
             'widths' => [6, 20, 20, 24, 22, 32, 18, 14, 12, 15, 14, 13, 26, 22, 14, 15, 40],
             'rows' => $bookings->values()->map(fn (Booking $b, int $i) => [
-                $i + 1, $b->code, $b->owner?->name, $b->creator->name, '@'.$b->creator->tiktok_id,
+                $i + 1, $b->code, $b->owner?->name, $b->creator?->name, '@'.($b->creator?->tiktok_id ?? ''),
                 collect($b->sample_products)->map(fn ($id) => $products[$id] ?? null)->filter()->implode(', '),
                 $b->fee, match ($b->fee_type) {
                     'batch' => 'Cả đợt', 'clip' => 'Mỗi clip', default => 'Chưa rõ'
