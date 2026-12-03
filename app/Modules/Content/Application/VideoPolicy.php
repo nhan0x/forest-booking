@@ -9,12 +9,17 @@ class VideoPolicy
 {
     public function viewAny(User $user): bool
     {
-        return in_array($user->role, ['manager', 'staff'], true);
+        return in_array($user->role, ['manager', 'staff', 'finance'], true);
     }
 
     public function view(User $user, Video $record): bool
     {
-        return $user->role === 'manager' || ($user->role === 'staff' && $record->booking->owner_id === $user->id);
+        return match ($user->role) {
+            'manager' => true,
+            'staff' => $record->booking->owner_id === $user->id,
+            'finance' => $record->hasAdsCode(),
+            default => false,
+        };
     }
 
     public function create(User $user): bool
@@ -25,6 +30,14 @@ class VideoPolicy
     public function update(User $user, Video $record): bool
     {
         return $user->role === 'manager' || ($user->role === 'staff' && $record->booking->owner_id === $user->id);
+    }
+
+    public function pay(User $user, Video $record): bool
+    {
+        return in_array($user->role, ['manager', 'finance'], true)
+            && $record->hasAdsCode()
+            && ! $record->is_paid
+            && ($record->payable_amount ?? 0) > 0;
     }
 
     public function delete(User $user, Video $record): bool

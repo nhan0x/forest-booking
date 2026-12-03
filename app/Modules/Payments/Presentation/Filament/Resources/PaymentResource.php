@@ -38,8 +38,8 @@ class PaymentResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('kind')->label('Loại')->options(fn () => auth()->user()->role === 'manager' ? ['refund' => 'KOC hoàn tiền', 'payment' => 'Chi trực tiếp (không qua đề xuất)'] : ['refund' => 'KOC hoàn tiền'])->default('refund')->required()->live()
-                ->helperText('Khoản chi thông thường: dùng màn hình Đề xuất chi để duyệt rồi ghi "Đã chuyển".'),
+            Select::make('kind')->label('Loại')->options(fn () => auth()->user()->role === 'manager' ? ['refund' => 'KOC hoàn tiền', 'payment' => 'Chi trực tiếp'] : ['refund' => 'KOC hoàn tiền'])->default('refund')->required()->live()
+                ->helperText('Khoản chi thông thường: dùng màn hình Video để ghi "Đã chuyển".'),
             Select::make('booking_id')->label('Đợt')->searchable()->required()
                 ->options(fn (Get $get) => Booking::whereNotNull('fee')->with(['creator', 'videos', 'payments'])->get()
                     ->filter(fn ($b) => $get('kind') === 'payment' ? $b->balance > 0 : $b->paid > 0)
@@ -58,7 +58,7 @@ class PaymentResource extends Resource
             TextColumn::make('booking.creator.name')->label('KOC')->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('booking', fn (Builder $booking) => $booking->matchingSearch($search))),
             TextColumn::make('booking.owner.name')->label('Phụ trách'),
             TextColumn::make('amount')->label('Số tiền')->formatStateUsing(fn ($state) => Money::format($state))->sortable()->color(fn (Payment $r) => $r->kind === 'refund' ? 'danger' : null)
-                ->description(fn (Payment $r) => $r->kind === 'refund' ? 'KOC hoàn tiền' : ($r->payment_request_id ? 'Theo đề xuất #'.$r->payment_request_id : 'Chi trực tiếp')),
+                ->description(fn (Payment $r) => $r->kind === 'refund' ? 'KOC hoàn tiền' : ($r->video_id ? 'Theo video #'.$r->video_id : ($r->payment_request_id ? 'Theo đề xuất #'.$r->payment_request_id : 'Chi trực tiếp'))),
             TextColumn::make('paid_at')->label('Ngày trả')->date('d/m/Y')->sortable(),
             TextColumn::make('reference')->label('Mã giao dịch')->searchable(),
             TextColumn::make('recorder.name')->label('Người ghi nhận'),

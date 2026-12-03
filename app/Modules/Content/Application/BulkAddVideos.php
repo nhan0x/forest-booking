@@ -13,7 +13,7 @@ final class BulkAddVideos
     public function __construct(private SaveVideo $saveVideo) {}
 
     /**
-     * @param  array{booking_id: int|string, product_id: int|string, published_at?: ?string, ads_code?: ?string, links: string}  $data
+     * @param  array{booking_id: int|string, product_id: int|string, published_at?: ?string, ads_code?: ?string, payee?: ?string, links: string}  $data
      * @return array{added: list<string>, failed: list<array{link: string, reason: string}>}
      */
     public function handle(array $data): array
@@ -25,10 +25,17 @@ final class BulkAddVideos
         foreach ($links as $idx => $link) {
             $adsCode = $codes !== [] ? ($codes[$idx] ?? (count($codes) === 1 && count($links) === 1 ? $codes[0] : null)) : ($data['ads_code'] ?? null);
             try {
-                $video = $this->saveVideo->handle([
-                    'booking_id' => $data['booking_id'], 'url' => $link, 'product_id' => $data['product_id'],
-                    'published_at' => $data['published_at'] ?? null, 'ads_code' => $adsCode,
-                ]);
+                $payload = [
+                    'booking_id' => $data['booking_id'],
+                    'url' => $link,
+                    'product_id' => $data['product_id'],
+                    'published_at' => $data['published_at'] ?? null,
+                    'ads_code' => $adsCode,
+                ];
+                if (array_key_exists('payee', $data)) {
+                    $payload['payee'] = $data['payee'];
+                }
+                $video = $this->saveVideo->handle($payload);
                 $result['added'][] = $video->url;
             } catch (ValidationException $e) {
                 $result['failed'][] = ['link' => $link, 'reason' => collect($e->errors())->flatten()->first()];

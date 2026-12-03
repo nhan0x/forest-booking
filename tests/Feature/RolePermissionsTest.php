@@ -17,7 +17,7 @@ class RolePermissionsTest extends TestCase
 {
     use RefreshDatabase;
 
-    private const PAGES = ['overview', 'tasks', 'bookings', 'videos', 'creators', 'payment-requests', 'payments', 'cost-report', 'video-sales', 'products', 'users', 'audit-logs'];
+    private const PAGES = ['overview', 'tasks', 'bookings', 'videos', 'creators', 'payments', 'cost-report', 'video-sales', 'products', 'users', 'audit-logs'];
 
     protected function setUp(): void
     {
@@ -45,12 +45,12 @@ class RolePermissionsTest extends TestCase
 
     public function test_staff_only_get_their_booking_work(): void
     {
-        $this->assertOnlyOpens('staff', ['tasks', 'bookings', 'videos', 'creators', 'payment-requests']);
+        $this->assertOnlyOpens('staff', ['tasks', 'bookings', 'videos', 'creators']);
     }
 
     public function test_accounting_only_gets_payment_work(): void
     {
-        $this->assertOnlyOpens('finance', ['payment-requests', 'payments']);
+        $this->assertOnlyOpens('finance', ['videos', 'payments']);
     }
 
     public function test_manager_keeps_everything(): void
@@ -97,7 +97,7 @@ class RolePermissionsTest extends TestCase
 
     public function test_each_role_lands_on_its_own_start_page(): void
     {
-        foreach (['manager' => '/admin/overview', 'staff' => '/admin/tasks', 'finance' => '/admin/payment-requests'] as $role => $home) {
+        foreach (['manager' => '/admin/overview', 'staff' => '/admin/tasks', 'finance' => '/admin/videos'] as $role => $home) {
             $this->actingAs(User::where('role', $role)->firstOrFail());
             $this->assertStringEndsWith($home, filament()->getHomeUrl() ?? '');
         }

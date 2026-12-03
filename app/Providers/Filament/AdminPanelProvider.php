@@ -12,7 +12,6 @@ use App\Modules\Catalog\Presentation\Filament\Resources\ProductResource;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
 use App\Modules\Creators\Presentation\Filament\Resources\CreatorResource;
 use App\Modules\Identity\Presentation\Filament\Resources\UserResource;
-use App\Modules\Payments\Presentation\Filament\Resources\PaymentRequestResource;
 use App\Modules\Payments\Presentation\Filament\Resources\PaymentResource;
 use App\Modules\Reporting\Presentation\Filament\Pages\CostReportPage;
 use App\Modules\Reporting\Presentation\Filament\Pages\Overview;
@@ -52,7 +51,7 @@ class AdminPanelProvider extends PanelProvider
             ->sidebarWidth('235px')
             ->homeUrl(fn () => match (auth()->user()?->role) {
                 'staff' => SampleBrandWorkspace::isOwner(auth()->user()) ? BookingResource::getUrl() : Tasks::getUrl(),
-                'finance' => PaymentRequestResource::getUrl(),
+                'finance' => VideoResource::getUrl(),
                 default => Overview::getUrl(),
             })
             ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=18">'))
@@ -74,7 +73,6 @@ class AdminPanelProvider extends PanelProvider
                 BookingSourceRowResource::class,
                 BookingReviewResource::class,
                 VideoResource::class,
-                PaymentRequestResource::class,
                 PaymentResource::class,
                 CreatorResource::class,
                 ProductResource::class,

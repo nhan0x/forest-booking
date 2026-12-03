@@ -56,12 +56,16 @@ class AdminDashboardTest extends TestCase
         $this->clips($busy, 2, today()->toDateString());
         $quiet = $this->booking('quiet.koc', $month, ['sample_status' => 'sent', 'sent_at' => today()->subDays(9), 'air_deadline' => today()->subDay()]);
         $this->booking('nofee.koc', $month, ['fee' => null]);
-        DB::table('payment_requests')->insert(['booking_id' => $busy->id, 'requested_by' => $this->staff->id, 'amount' => 300000, 'payee' => 'KOC', 'status' => 'pending', 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('videos')->where('booking_id', $busy->id)->limit(1)->update([
+            'ads_code' => '#OVERDUECODE123456789012345=',
+            'ads_code_added_at' => now()->subDays(8),
+            'payment_due_at' => today()->subDay()->toDateString(),
+        ]);
 
         $d = app(AdminDashboard::class)->build($this->manager, $month);
         $actions = collect($d['actions'])->keyBy('key');
-        $this->assertSame(1, $actions['approve']['count']);
-        $this->assertSame(300000, $actions['approve']['amount']);
+        $this->assertSame(1, $actions['payment_overdue']['count']);
+        $this->assertSame(300000, $actions['payment_overdue']['amount']);
         $this->assertSame(1, $actions['overdue']['count']);
         $this->assertSame(1, $actions['unknown_fee']['count']);
         $this->assertSame(['now' => 3, 'before' => 1], $d['kpis']['bookings']);
@@ -81,7 +85,7 @@ class AdminDashboardTest extends TestCase
 
         Livewire::test(Overview::class)
             ->assertSee('Chào Quản lý')
-            ->assertSee('Cần xử lý')->assertSee('Đề xuất chi chờ duyệt')->assertSee('Quá hạn air')
+            ->assertSee('Cần xử lý')->assertSee('Quá hạn thanh toán')->assertSee('Quá hạn air')
             ->assertSee('Đợt hợp tác mới')->assertSee('▲ 1 so với tháng trước (0)')
             ->assertSee('Các đợt tháng '.today()->format('m/Y').' đang ở đâu')
             ->assertSee('KOC đăng nhiều nhất tháng')->assertSee('@page.koc')

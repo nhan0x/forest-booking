@@ -34,7 +34,7 @@ class AuditLog extends Model
         'reference' => 'Mã giao dịch', 'name' => 'Tên', 'tiktok_id' => 'ID TikTok', 'contact' => 'Liên hệ', 'booking_id' => 'Đợt',
         'product_id' => 'Sản phẩm', 'source_product' => 'Sản phẩm (Sheet)', 'payee' => 'Nhận tiền', 'decision_note' => 'Lý do', 'kind' => 'Loại', 'air_deadline' => 'Hạn air', 'awaiting_demo' => 'Đang làm demo',
         'rating' => 'Đánh giá', 'brand' => 'Thương hiệu', 'sku' => 'SKU', 'sample_cost' => 'Giá vốn mẫu', 'aliases' => 'Tên cũ trong Sheet', 'is_active' => 'Đang book', 'rating_note' => 'Lý do đánh giá', 'source_payment' => 'Thanh toán (Sheet)',
-        'removed_warning' => 'Số dòng bỏ cảnh báo lệch tháng', 'backup_file' => 'File sao lưu', 'booking_code' => 'Mã đợt', 'rows' => 'Số dòng nguồn', 'note' => 'Ghi chú',
+        'removed_warning' => 'Số dòng bỏ cảnh báo lệch tháng', 'backup_file' => 'File sao lưu', 'booking_code' => 'Mã đợt', 'rows' => 'Số dòng nguồn', 'note' => 'Ghi chú', 'payment_due_at' => 'Hạn thanh toán',
     ];
 
     /** @var array<string, array<string, string>> */
@@ -47,11 +47,11 @@ class AuditLog extends Model
         'awaiting_demo' => ['0' => 'Không', '1' => 'Có'],
     ];
 
-    private const DATE_FIELDS = ['sent_at', 'paid_at', 'published_at', 'air_deadline', 'cooperation_month'];
+    private const DATE_FIELDS = ['sent_at', 'paid_at', 'published_at', 'air_deadline', 'cooperation_month', 'payment_due_at'];
 
     private const MONEY_FIELDS = ['fee', 'clip_fee', 'amount', 'sample_cost'];
 
-    private const HIDDEN_FIELDS = ['id', 'created_at', 'updated_at', 'video_key', 'code', 'created_by', 'recorded_by', 'requested_by', 'decided_by', 'decided_at', 'payment_request_id', 'stage', 'resolved_by'];
+    private const HIDDEN_FIELDS = ['id', 'created_at', 'updated_at', 'video_key', 'code', 'created_by', 'recorded_by', 'requested_by', 'decided_by', 'decided_at', 'payment_request_id', 'stage', 'resolved_by', 'ads_code_added_at', 'video_id'];
 
     protected $guarded = [];
 
