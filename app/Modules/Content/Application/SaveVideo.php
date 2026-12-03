@@ -27,6 +27,7 @@ final class SaveVideo
             'ads_code' => ['nullable', 'string', 'max:2000'],
             'clip_fee' => ['nullable', 'integer', 'min:0'],
             'payee' => ['nullable', 'string', 'max:2000'],
+            'payment_due_at' => ['nullable', 'date'],
         ])->validate();
         $url = trim($data['url']);
         if (! ResolveTikTokLink::parseFull($url) && ResolveTikTokLink::isShort($url)) {
@@ -74,13 +75,16 @@ final class SaveVideo
             if ($data['ads_code'] !== null) {
                 if (! $video?->ads_code_added_at) {
                     $data['ads_code_added_at'] = now();
-                    $data['payment_due_at'] = today()->addDays(Video::PAYMENT_DUE_DAYS);
-                } elseif (! $video->payment_due_at) {
-                    $data['payment_due_at'] = $video->ads_code_added_at->copy()->addDays(Video::PAYMENT_DUE_DAYS)->toDateString();
+                }
+                if (blank($data['payment_due_at'] ?? null)) {
+                    $data['payment_due_at'] = $video?->payment_due_at?->toDateString()
+                        ?? today()->addDays(Video::PAYMENT_DUE_DAYS)->toDateString();
                 }
             } else {
                 $data['ads_code_added_at'] = null;
-                $data['payment_due_at'] = null;
+                if (! array_key_exists('payment_due_at', $data)) {
+                    $data['payment_due_at'] = $video?->payment_due_at?->toDateString();
+                }
             }
 
             $data['video_key'] = $key;

@@ -81,11 +81,21 @@ class VideoResource extends Resource
             Select::make('product_id')->label('Sản phẩm gắn link')->options(fn (?Video $record) => $isSampleOwner ? SampleBrandWorkspace::productOptions([$record?->product_id]) : Product::options([$record?->product_id]))->required(),
             DatePicker::make('published_at')->label($isSampleOwner ? 'Ngày đăng (không bắt buộc)' : 'Ngày đăng thực tế')->default($isSampleOwner ? null : today())->required(! $isSampleOwner)->helperText($isSampleOwner ? 'Có thể để trống nếu lấy từ Sheet Tracking.' : 'Clip bù vẫn tính sản lượng theo ngày này.'),
             Textarea::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->maxLength(2000)
-                ->helperText($isSampleOwner ? null : 'Khi có mã ads, hệ thống tự đặt hạn thanh toán trong '.Video::PAYMENT_DUE_DAYS.' ngày và hiển thị sang kế toán.'),
+                ->live(onBlur: true)
+                ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
+                    if ($isSampleOwner || blank($state) || filled($get('payment_due_at'))) {
+                        return;
+                    }
+                    $set('payment_due_at', today()->addDays(Video::PAYMENT_DUE_DAYS)->toDateString());
+                })
+                ->helperText($isSampleOwner ? null : 'Khi có mã ads, video tự hiển thị sang kế toán để thanh toán.'),
             MoneyInput::make('clip_fee')->label('Phí clip (không bắt buộc)')->placeholder('Để trống')
                 ->visible(! $isSampleOwner)
                 ->helperText('Không nhập cũng không sao: web tự lấy giá trong Hợp tác. Chỉ nhập khi clip này có giá khác giá đã hẹn.'),
-            Textarea::make('payee')->label('Thông tin thanh toán KOC')->rows(2)->maxLength(2000)->columnSpanFull()
+            DatePicker::make('payment_due_at')->label('Hạn thanh toán')
+                ->visible(! $isSampleOwner)
+                ->helperText('Tự gợi ý +'.Video::PAYMENT_DUE_DAYS.' ngày khi nhập mã ads; bạn có thể chọn ngày bất kỳ để nhắc lịch thanh toán.'),
+            Textarea::make('payee')->label('Thông tin thanh toán KOC')->rows(2)->maxLength(2000)
                 ->visible(! $isSampleOwner)
                 ->helperText('Tên chủ TK, số tài khoản, ngân hàng. Tự điền nếu KOC hoặc đợt đã có thông tin trước đó.'),
         ])->columns(2);

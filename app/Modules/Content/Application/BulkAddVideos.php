@@ -13,7 +13,7 @@ final class BulkAddVideos
     public function __construct(private SaveVideo $saveVideo) {}
 
     /**
-     * @param  array{booking_id: int|string, product_id: int|string, published_at?: ?string, ads_code?: ?string, payee?: ?string, links: string}  $data
+     * @param  array{booking_id: int|string, product_id: int|string, published_at?: ?string, ads_code?: ?string, payee?: ?string, payment_due_at?: ?string, links: string}  $data
      * @return array{added: list<string>, failed: list<array{link: string, reason: string}>}
      */
     public function handle(array $data): array
@@ -34,6 +34,9 @@ final class BulkAddVideos
                 ];
                 if (array_key_exists('payee', $data)) {
                     $payload['payee'] = $data['payee'];
+                }
+                if (array_key_exists('payment_due_at', $data)) {
+                    $payload['payment_due_at'] = $data['payment_due_at'];
                 }
                 $video = $this->saveVideo->handle($payload);
                 $result['added'][] = $video->url;

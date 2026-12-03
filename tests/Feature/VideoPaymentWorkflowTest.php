@@ -111,6 +111,37 @@ class VideoPaymentWorkflowTest extends TestCase
         $this->assertTrue($finance->can('view', $video->fresh()));
     }
 
+    public function test_custom_payment_due_date_is_respected_on_create_and_edit(): void
+    {
+        $this->as('staff');
+
+        $customDue = today()->addDays(14)->toDateString();
+        $video = app(SaveVideo::class)->handle([
+            'booking_id' => $this->booking->id,
+            'url' => 'https://www.tiktok.com/@koc/video/7999999999999999903',
+            'product_id' => $this->productId('Xịt'),
+            'published_at' => today()->toDateString(),
+            'ads_code' => '#ADS_CODE_CUSTOM_DUE_123456789=',
+            'payee' => 'Lê Văn C · 111222333 · ACB',
+            'payment_due_at' => $customDue,
+        ]);
+
+        $this->assertSame($customDue, $video->payment_due_at?->toDateString());
+
+        $updatedDue = today()->addDays(3)->toDateString();
+        $video = app(SaveVideo::class)->handle([
+            'booking_id' => $this->booking->id,
+            'url' => $video->url,
+            'product_id' => $video->product_id,
+            'published_at' => $video->published_at->toDateString(),
+            'ads_code' => $video->ads_code,
+            'payee' => $video->payee,
+            'payment_due_at' => $updatedDue,
+        ], $video);
+
+        $this->assertSame($updatedDue, $video->payment_due_at?->toDateString());
+    }
+
     public function test_payment_requests_screen_is_removed(): void
     {
         $this->as('manager');
