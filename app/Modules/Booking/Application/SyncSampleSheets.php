@@ -29,7 +29,7 @@ use Throwable;
 final class SyncSampleSheets
 {
     /** Bump when the sheet parser extracts new columns so the next sync refreshes existing rows once. */
-    private const PARSER_VERSION = 'v3';
+    private const PARSER_VERSION = 'v4';
 
     public function __construct(
         private SampleWorkbookReader $reader,
@@ -219,14 +219,31 @@ final class SyncSampleSheets
                 'creators_created' => 0,
                 'bookings_created' => 0,
                 'bookings_updated' => 0,
+                'bookings_pruned' => 0,
                 'videos_created' => 0,
                 'videos_updated' => 0,
                 'videos_skipped_conflict' => 0,
             ];
 
             $apply = function () use ($parsed, $source, $owner, &$stats, &$warnings, $dryRun): void {
+                $syncedKeys = [];
                 foreach ($parsed['entries'] as $entry) {
-                    $this->syncEntry($entry, $source, $owner, $stats, $warnings, $dryRun);
+                    $syncedKeys[] = $this->syncEntry($entry, $source, $owner, $stats, $warnings, $dryRun);
+                }
+
+                if ($syncedKeys !== []) {
+                    $prefix = 'sample:'.substr($source['spreadsheet_id'], 0, 16).':';
+                    $staleQuery = Booking::query()
+                        ->where('owner_id', $owner->id)
+                        ->where('external_key', 'like', $prefix.'%')
+                        ->whereNotIn('external_key', $syncedKeys)
+                        ->doesntHave('videos')
+                        ->doesntHave('payments');
+
+                    $stats['bookings_pruned'] = (clone $staleQuery)->count();
+                    if (! $dryRun && $stats['bookings_pruned'] > 0) {
+                        $staleQuery->delete();
+                    }
                 }
             };
 
@@ -320,7 +337,7 @@ final class SyncSampleSheets
         array &$stats,
         array &$warnings,
         bool $dryRun,
-    ): void {
+    ): string {
         $tiktokId = $entry['tiktok_id'];
         $productId = $this->resolveProductId($entry, $source);
         $productKey = $entry['product_code'] ?: (string) ($productId ?? 'default');
@@ -388,7 +405,7 @@ final class SyncSampleSheets
             if ($existingBooking->owner_id !== $owner->id) {
                 $warnings[] = "Booking {$existingBooking->code} ({$tiktokId}) đang thuộc nhân viên khác, bỏ qua cập nhật.";
 
-                return;
+                return $externalKey;
             }
             if ($productId && $existingBooking->sample_products !== [$productId]) {
                 $updates['sample_products'] = [$productId];
@@ -419,6 +436,8 @@ final class SyncSampleSheets
         if (! $dryRun && $booking) {
             $booking->refreshStage();
         }
+
+        return $externalKey;
     }
 
     /**

@@ -563,91 +563,119 @@ final class SampleWorkbookReader
     }
 
     /**
+     * Builds the final entries list using Tracking / Tracking video as the authoritative
+     * source of truth when present, enriching each row with approval metadata from month
+     * tabs (Tháng 11, Tháng 12, ĐI NGOÀI).
+     *
      * @param  list<array<string, mixed>>  $approved
-     * @param  list<array{tiktok_id: string, product_code: ?string, status: ?string, videos: list<array{url: string, ads_code: ?string}>}>  $trackingRows
+     * @param  list<array{tiktok_id: string, product_code: ?string, status: ?string, live_count: int, videos: list<array{url: string, ads_code: ?string}>}>  $trackingRows
      * @param  array{month_tabs: list<string>, tracking_tab: ?string, approved_rows: int, skipped_unapproved: int, tracking_rows: int, video_links: int}  $stats
      * @return array{entries: list<array<string, mixed>>, stats: array{month_tabs: list<string>, tracking_tab: ?string, approved_rows: int, skipped_unapproved: int, tracking_rows: int, video_links: int}}
      */
     private function mergeTracking(array $approved, array $trackingRows, string $fallbackMonthKey, array $stats): array
     {
-        // Deduplicate approved entries by (month, tiktok_id, product_code) while preserving order.
-        $indexed = [];
-        foreach ($approved as $entry) {
-            $key = $this->entryKey($entry['month'], $entry['tiktok_id'], $entry['product_code']);
-            if (! isset($indexed[$key])) {
-                $indexed[$key] = $entry;
+        if ($trackingRows === []) {
+            $indexed = [];
+            foreach ($approved as $entry) {
+                $key = $this->entryKey($entry['month'], $entry['tiktok_id'], $entry['product_code']);
+                if (! isset($indexed[$key])) {
+                    $indexed[$key] = $entry;
+                }
             }
+
+            $entries = array_values($indexed);
+            $stats['approved_rows'] = count($entries);
+            $stats['video_links'] = 0;
+
+            return ['entries' => $entries, 'stats' => $stats];
         }
 
-        $entries = array_values($indexed);
+        // Index approval rows as queues so each Tracking row consumes its matching approval metadata.
         $byHandleAndProduct = [];
         $byHandle = [];
-
-        foreach ($entries as $idx => $entry) {
+        foreach ($approved as $idx => $entry) {
             $byHandle[$entry['tiktok_id']][] = $idx;
             if ($entry['product_code']) {
                 $byHandleAndProduct[$entry['tiktok_id'].'|'.$entry['product_code']][] = $idx;
             }
         }
+        $consumed = [];
 
-        foreach ($trackingRows as $track) {
-            $targetIdx = null;
-            if ($track['product_code']) {
-                $exact = $byHandleAndProduct[$track['tiktok_id'].'|'.$track['product_code']] ?? [];
+        $pickApproval = function (string $handle, ?string $productCode) use ($approved, &$byHandleAndProduct, &$byHandle, &$consumed): ?array {
+            if ($productCode) {
+                foreach ($byHandleAndProduct[$handle.'|'.$productCode] ?? [] as $idx) {
+                    if (! isset($consumed[$idx])) {
+                        $consumed[$idx] = true;
+
+                        return $approved[$idx];
+                    }
+                }
+                // Fallback to already-consumed exact match for metadata enrichment if duplicated in Tracking.
+                $exact = $byHandleAndProduct[$handle.'|'.$productCode] ?? [];
                 if ($exact !== []) {
-                    $targetIdx = $exact[array_key_last($exact)];
+                    return $approved[$exact[array_key_last($exact)]];
+                }
+            } else {
+                foreach ($byHandle[$handle] ?? [] as $idx) {
+                    if (! isset($consumed[$idx])) {
+                        $consumed[$idx] = true;
+
+                        return $approved[$idx];
+                    }
+                }
+                $any = $byHandle[$handle] ?? [];
+                if ($any !== []) {
+                    return $approved[$any[array_key_last($any)]];
                 }
             }
 
-            if ($targetIdx === null && ! $track['product_code']) {
-                $candidates = $byHandle[$track['tiktok_id']] ?? [];
-                if ($candidates !== []) {
-                    $targetIdx = $candidates[array_key_last($candidates)];
-                }
-            }
+            return null;
+        };
 
-            if ($targetIdx === null) {
-                $entries[] = [
-                    'month' => $fallbackMonthKey,
+        $indexed = [];
+        foreach ($trackingRows as $track) {
+            $meta = $pickApproval($track['tiktok_id'], $track['product_code']);
+            $month = $meta['month'] ?? $fallbackMonthKey;
+            $productCode = $track['product_code'] ?: ($meta['product_code'] ?? null);
+            $key = $this->entryKey($month, $track['tiktok_id'], $productCode);
+
+            if (! isset($indexed[$key])) {
+                $indexed[$key] = [
+                    'month' => $month,
                     'tiktok_id' => $track['tiktok_id'],
-                    'display_name' => $track['tiktok_id'],
-                    'product_code' => $track['product_code'],
-                    'product_name' => null,
-                    'requested_item' => null,
-                    'order_status' => null,
-                    'followers' => null,
-                    'revenue_30d' => null,
-                    'approved_date' => null,
+                    'display_name' => $meta['display_name'] ?? $track['tiktok_id'],
+                    'product_code' => $productCode,
+                    'product_name' => $meta['product_name'] ?? null,
+                    'requested_item' => $meta['requested_item'] ?? null,
+                    'order_status' => $meta['order_status'] ?? null,
+                    'followers' => $meta['followers'] ?? null,
+                    'revenue_30d' => $meta['revenue_30d'] ?? null,
+                    'approved_date' => $meta['approved_date'] ?? null,
                     'tracking_status' => $track['status'],
                     'live_count' => (int) ($track['live_count'] ?? 0),
                     'videos' => [],
                 ];
-                $targetIdx = array_key_last($entries);
-                $byHandle[$track['tiktok_id']][] = $targetIdx;
-                if ($track['product_code']) {
-                    $byHandleAndProduct[$track['tiktok_id'].'|'.$track['product_code']][] = $targetIdx;
+            } else {
+                if ($track['status']) {
+                    $indexed[$key]['tracking_status'] = $track['status'];
+                }
+                if ($track['live_count'] > 0) {
+                    $indexed[$key]['live_count'] = max((int) $indexed[$key]['live_count'], $track['live_count']);
                 }
             }
 
-            if ($track['status']) {
-                $entries[$targetIdx]['tracking_status'] = $track['status'];
-            }
-
-            if ($track['live_count'] > 0) {
-                $entries[$targetIdx]['live_count'] = max((int) $entries[$targetIdx]['live_count'], $track['live_count']);
-            }
-
             if ($track['videos'] !== []) {
-                $existingUrls = array_column($entries[$targetIdx]['videos'], 'url');
+                $existingUrls = array_column($indexed[$key]['videos'], 'url');
                 foreach ($track['videos'] as $video) {
                     if (! in_array($video['url'], $existingUrls, true)) {
-                        $entries[$targetIdx]['videos'][] = $video;
+                        $indexed[$key]['videos'][] = $video;
                         $existingUrls[] = $video['url'];
                     }
                 }
             }
         }
 
+        $entries = array_values($indexed);
         $totalVideos = 0;
         foreach ($entries as $entry) {
             $totalVideos += count($entry['videos']);

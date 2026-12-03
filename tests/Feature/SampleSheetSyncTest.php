@@ -232,13 +232,32 @@ XML);
             ]));
             $zip->addFromString('xl/worksheets/sheet3.xml', $this->makeSheetXml([
                 ['STT', 'Tài khoản', 'Trạng thái', 'LINK VIDEO', 'SỐ LƯỢNG VIDEO', 'SỐ LƯỢNG LIVE', 'MÃ SẢN PHẨM', 'MÃ SPARK ADS'],
-                ['1', 'tracking.only', 'Đã hoàn thành', 'https://www.tiktok.com/@tracking.only/video/7712440779829988699', '1', '0', '1737318631265699030', ''],
+                ['1', 'thanhthuongnang', '', '', '0', '0', '1729633393767450838', ''],
+                ['2', 'tracking.only', 'Đã hoàn thành', 'https://www.tiktok.com/@tracking.only/video/7712440779829988699', '1', '0', '1737318631265699030', ''],
             ]));
             $zip->close();
 
+            // Pre-existing stale synced booking not in Tracking should be pruned cleanly.
+            $staleKoc = Creator::create(['name' => 'dec.koc', 'tiktok_id' => 'dec.koc', 'owner_id' => $beDau->id]);
+            Booking::create([
+                'code' => 'SM-202612-9999',
+                'external_key' => 'sample:TEST_SHEET_FORES:2026-12:dec.koc:1737318631265699030',
+                'creator_id' => $staleKoc->id,
+                'owner_id' => $beDau->id,
+                'cooperation_month' => '2026-12-01',
+                'fee' => 0,
+                'fee_type' => 'batch',
+                'promised_clips' => 1,
+                'sample_products' => [],
+                'sample_status' => 'sent',
+                'status' => 'active',
+            ]);
+
             $results = app(SyncSampleSheets::class)->syncAll(localFiles: ['TEST_SHEET_FOREST' => $extraPath]);
             $this->assertSame('synced', $results[0]['status']);
-            $this->assertSame(3, $results[0]['stats']['bookings_created']);
+            $this->assertSame(2, $results[0]['stats']['bookings_created']);
+            $this->assertSame(1, $results[0]['stats']['bookings_pruned']);
+            $this->assertFalse(Booking::where('code', 'SM-202612-9999')->exists());
             $this->assertTrue(Booking::visibleTo($beDau)->whereHas('creator', fn ($q) => $q->where('tiktok_id', 'thanhthuongnang'))->exists());
             $this->assertTrue(Booking::visibleTo($beDau)->whereHas('creator', fn ($q) => $q->where('tiktok_id', 'tracking.only'))->exists());
             $this->assertTrue(Video::where('video_key', '7712440779829988699')->exists());
@@ -289,7 +308,8 @@ XML);
         $zip->addFromString('xl/worksheets/sheet3.xml', $this->makeSheetXml([
             ['STT', 'Tài khoản', 'Trạng thái', 'LINK VIDEO', 'SỐ LƯỢNG VIDEO', 'SỐ LƯỢNG LIVE', 'MÃ SẢN PHẨM', 'MÃ SPARK ADS'],
             ['1', 'maimalum28', 'Đã hoàn thành', 'https://www.tiktok.com/@maimalum28/video/7712440779829988609?shop_region=VN  https://www.tiktok.com/@/video/7711706652805745927?shop_region=VN', '2', '#REF!', '1737318631265699030', ''],
-            ['2', 'nangoi3165', 'Đã hoàn thành', 'https://www.tiktok.com/@/video/7710091556400762118?shop_region=VN', '1', '2', '1737318631265699030', '#A3ckcP3cI3eY6A56H7WRFvndPZ4s1VL4jLNfynXQZV+LMI0hlbJQmwa/INMb1hA=2,471 mẫu'],
+            ['2', 'maimalum28', '', '', '0', '#REF!', '1729633393767450838', ''],
+            ['3', 'nangoi3165', 'Đã hoàn thành', 'https://www.tiktok.com/@/video/7710091556400762118?shop_region=VN', '1', '2', '1737318631265699030', '#A3ckcP3cI3eY6A56H7WRFvndPZ4s1VL4jLNfynXQZV+LMI0hlbJQmwa/INMb1hA=2,471 mẫu'],
             ['', '', '', '', '147', '#REF!', '', ''],
         ]));
 
