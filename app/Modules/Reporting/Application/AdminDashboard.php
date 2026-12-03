@@ -46,6 +46,22 @@ final class AdminDashboard
             $money = $this->costs->build($viewer, $month, $month, $owner, 'koc')['total'];
             $byOwner = $this->costs->build($viewer, $month, $month, $owner, 'owner')['rows']->keyBy('label');
 
+            $cacheableReport = [
+                'missingDates' => $report['missingDates'],
+                'daily' => $report['daily'],
+                'days' => $report['days'],
+                'members' => $report['members'],
+                'batchCount' => $report['batchCount'],
+                'clipCount' => $report['clipCount'],
+                'kocCount' => $report['kocCount'],
+                'balance' => $report['balance'],
+                'unknown' => $report['unknown'],
+                'missingAds' => $report['missingAds'],
+                'paid' => $report['paid'],
+                'dateLabel' => $report['dateLabel'],
+                'rhythm' => $report['rhythm'],
+            ];
+
             return [
                 'month' => $start,
                 'actions' => $this->actions($viewer, $owner),
@@ -57,7 +73,7 @@ final class AdminDashboard
                 'money' => $money,
                 'pipeline' => $this->pipeline($report['bookings']),
                 'topKoc' => $this->topKoc($report['videos']),
-                'report' => $report,
+                'report' => $cacheableReport,
                 'today' => $this->overview->day($viewer, $resolvedDay, $owner),
                 'staff' => $report['members']->map(fn (array $m) => [...$m,
                     'cost' => $byOwner[$m['name']]['cost'] ?? 0,
@@ -119,9 +135,9 @@ final class AdminDashboard
     private function topKoc(Collection $videos): array
     {
         return $videos->groupBy('booking.creator_id')->map(fn (Collection $vs) => [
-            'handle' => $vs->first()->booking->creator->tiktok_id,
-            'name' => $vs->first()->booking->creator->name,
-            'owner' => $vs->first()->booking->owner->name,
+            'handle' => $vs->first()?->booking?->creator?->tiktok_id ?? 'unknown',
+            'name' => $vs->first()?->booking?->creator?->name ?? 'Chưa rõ',
+            'owner' => $vs->first()?->booking?->owner?->name ?? 'Chưa rõ',
             'clips' => $vs->count(),
         ])->sortByDesc('clips')->take(5)->values()->all();
     }

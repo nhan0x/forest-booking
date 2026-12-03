@@ -24,12 +24,12 @@ final class BookingOverview
         $videos = Video::whereDate('published_at', $day)->whereHas('booking', fn ($q) => $q->whereIn('owner_id', $staff->pluck('id')))->with('booking')->get();
         $rows = $staff->map(function (User $person) use ($bookings, $videos, $day) {
             $mine = $bookings->where('owner_id', $person->id);
-            $posted = $videos->filter(fn (Video $v) => $v->booking->owner_id === $person->id);
+            $posted = $videos->filter(fn (Video $v) => $v->booking?->owner_id === $person->id);
 
             return [
                 'id' => $person->id,
                 'name' => $person->name,
-                'booked' => $mine->filter(fn (Booking $b) => $b->created_at->isSameDay($day))->pluck('creator_id')->unique()->count(),
+                'booked' => $mine->filter(fn (Booking $b) => $b->created_at?->isSameDay($day) ?? false)->pluck('creator_id')->unique()->count(),
                 'posted' => $posted->pluck('booking.creator_id')->unique()->count(),
                 'clips' => $posted->count(),
                 'owed' => (int) $mine->sum(fn (Booking $b) => $b->balance ?? 0),

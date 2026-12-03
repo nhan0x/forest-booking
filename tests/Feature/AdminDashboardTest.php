@@ -96,4 +96,21 @@ class AdminDashboardTest extends TestCase
             ->assertSee('Đang xem trang riêng của')->assertSee('Thu An')->assertSee('Quay lại xem cả đội')
             ->call('$set', 'owner', '')->assertDontSee('Quay lại xem cả đội');
     }
+
+    public function test_dashboard_payload_is_lightweight_and_redis_serializable(): void
+    {
+        $month = today()->format('Y-m');
+        $b = $this->booking('redis.koc', $month);
+        $this->clips($b, 1, today()->toDateString());
+
+        $payload = app(AdminDashboard::class)->build($this->manager, $month);
+
+        $this->assertArrayNotHasKey('bookings', $payload['report']);
+        $this->assertArrayNotHasKey('videos', $payload['report']);
+        $this->assertArrayNotHasKey('reminders', $payload['report']);
+
+        $roundTripped = unserialize(serialize($payload));
+        $this->assertSame($payload['kpis'], $roundTripped['kpis']);
+        $this->assertSame($payload['report']['clipCount'], $roundTripped['report']['clipCount']);
+    }
 }
