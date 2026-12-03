@@ -52,17 +52,35 @@ final class SampleWorkbookReader
         $approved = [];
         $monthTabs = [];
         $skippedUnapproved = 0;
+        $latestMonthKey = null;
 
         foreach ($sheets as $name => $rows) {
             $monthNumber = $this->parseMonthTabNumber($name);
-            if ($monthNumber === null) {
+            if ($monthNumber !== null) {
+                $monthTabs[] = $name;
+                $tabYear = $this->resolveYearForMonth($monthNumber, $year);
+                $monthKey = sprintf('%04d-%02d-01', $tabYear, $monthNumber);
+                if ($latestMonthKey === null || $monthKey > $latestMonthKey) {
+                    $latestMonthKey = $monthKey;
+                }
+                $parsed = $this->parseApprovalTab($rows, $monthKey, $tabYear);
+                $skippedUnapproved += $parsed['skipped'];
+
+                foreach ($parsed['rows'] as $row) {
+                    $approved[] = $row;
+                }
+            }
+        }
+
+        $fallbackMonthKey = $latestMonthKey ?? sprintf('%04d-%02d-01', $year, now()->month);
+
+        foreach ($sheets as $name => $rows) {
+            if (! $this->isExtraApprovalTab($name)) {
                 continue;
             }
 
             $monthTabs[] = $name;
-            $tabYear = $this->resolveYearForMonth($monthNumber, $year);
-            $monthKey = sprintf('%04d-%02d-01', $tabYear, $monthNumber);
-            $parsed = $this->parseApprovalTab($rows, $monthKey, $tabYear);
+            $parsed = $this->parseApprovalTab($rows, $fallbackMonthKey, $year);
             $skippedUnapproved += $parsed['skipped'];
 
             foreach ($parsed['rows'] as $row) {
@@ -80,7 +98,7 @@ final class SampleWorkbookReader
             }
         }
 
-        return $this->mergeTracking($approved, $trackingRows, [
+        return $this->mergeTracking($approved, $trackingRows, $fallbackMonthKey, [
             'month_tabs' => $monthTabs,
             'tracking_tab' => $trackingTab,
             'approved_rows' => count($approved),
@@ -298,6 +316,13 @@ final class SampleWorkbookReader
         }
 
         return null;
+    }
+
+    private function isExtraApprovalTab(string $tabName): bool
+    {
+        $normalized = mb_strtolower(trim(preg_replace('/\s+/u', ' ', $tabName)));
+
+        return str_contains($normalized, 'đi ngoài') || str_contains($normalized, 'di ngoai');
     }
 
     private function resolveYearForMonth(int $month, int $defaultYear): int
@@ -543,7 +568,7 @@ final class SampleWorkbookReader
      * @param  array{month_tabs: list<string>, tracking_tab: ?string, approved_rows: int, skipped_unapproved: int, tracking_rows: int, video_links: int}  $stats
      * @return array{entries: list<array<string, mixed>>, stats: array{month_tabs: list<string>, tracking_tab: ?string, approved_rows: int, skipped_unapproved: int, tracking_rows: int, video_links: int}}
      */
-    private function mergeTracking(array $approved, array $trackingRows, array $stats): array
+    private function mergeTracking(array $approved, array $trackingRows, string $fallbackMonthKey, array $stats): array
     {
         // Deduplicate approved entries by (month, tiktok_id, product_code) while preserving order.
         $indexed = [];
@@ -574,7 +599,7 @@ final class SampleWorkbookReader
                 }
             }
 
-            if ($targetIdx === null) {
+            if ($targetIdx === null && ! $track['product_code']) {
                 $candidates = $byHandle[$track['tiktok_id']] ?? [];
                 if ($candidates !== []) {
                     $targetIdx = $candidates[array_key_last($candidates)];
@@ -582,7 +607,26 @@ final class SampleWorkbookReader
             }
 
             if ($targetIdx === null) {
-                continue;
+                $entries[] = [
+                    'month' => $fallbackMonthKey,
+                    'tiktok_id' => $track['tiktok_id'],
+                    'display_name' => $track['tiktok_id'],
+                    'product_code' => $track['product_code'],
+                    'product_name' => null,
+                    'requested_item' => null,
+                    'order_status' => null,
+                    'followers' => null,
+                    'revenue_30d' => null,
+                    'approved_date' => null,
+                    'tracking_status' => $track['status'],
+                    'live_count' => (int) ($track['live_count'] ?? 0),
+                    'videos' => [],
+                ];
+                $targetIdx = array_key_last($entries);
+                $byHandle[$track['tiktok_id']][] = $targetIdx;
+                if ($track['product_code']) {
+                    $byHandleAndProduct[$track['tiktok_id'].'|'.$track['product_code']][] = $targetIdx;
+                }
             }
 
             if ($track['status']) {

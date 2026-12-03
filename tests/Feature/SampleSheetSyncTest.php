@@ -196,6 +196,57 @@ class SampleSheetSyncTest extends TestCase
         $this->assertSame(2, $calls);
     }
 
+    public function test_syncs_di_ngoai_tab_and_tracking_only_rows(): void
+    {
+        $beDau = User::factory()->create(['role' => 'staff', 'name' => 'Bé Dâu', 'email' => 'dau@forest.local']);
+        $extraPath = tempnam(sys_get_temp_dir(), 'sample_extra_').'.xlsx';
+
+        try {
+            $zip = new ZipArchive;
+            $zip->open($extraPath, ZipArchive::CREATE | ZipArchive::OVERWRITE);
+            $zip->addFromString('xl/workbook.xml', <<<'XML'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+  <sheets>
+    <sheet name="Tháng 12" sheetId="1" r:id="rId1"/>
+    <sheet name="ĐI NGOÀI " sheetId="2" r:id="rId2"/>
+    <sheet name="Tracking" sheetId="3" r:id="rId3"/>
+  </sheets>
+</workbook>
+XML);
+            $zip->addFromString('xl/_rels/workbook.xml.rels', <<<'XML'
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+  <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/>
+  <Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet3.xml"/>
+</Relationships>
+XML);
+            $zip->addFromString('xl/worksheets/sheet1.xml', $this->makeSheetXml([
+                ['STT', 'Tài khoản', 'Người theo dõi', 'Doanh thu 30 ngày gần nhất (đ)', 'Link tài khoản', 'TRẠNG THÁI', 'ID SẢN PHẨM', 'TÊN SẢN PHẨM', 'SỐ LƯỢNG KOC YÊU CẦU'],
+                ['1', 'dec.koc', '10K', '50tr', 'https://www.tiktok.com/@dec.koc', 'Duyệt hàng mẫu', '1737318631265699030', 'Gội Xả Gừng Bưởi', 'COMBO GỘI XẢ 100ML'],
+            ]));
+            $zip->addFromString('xl/worksheets/sheet2.xml', $this->makeSheetXml([
+                ['STT', 'Tài khoản', 'Người theo dõi', 'Doanh thu 30 ngày gần nhất (đ)', 'Link tài khoản', 'TRẠNG THÁI', 'ID SẢN PHẨM', 'TÊN SẢN PHẨM', 'SỐ LƯỢNG KOC YÊU CẦU'],
+                ['1', 'thanhthuongnang', '5K', '20tr', 'https://www.tiktok.com/@thanhthuongnang', 'Duyệt hàng mẫu', '1729633393767450838', 'Dầu Ủ Rosemary Mint', 'Ủ 30ml'],
+            ]));
+            $zip->addFromString('xl/worksheets/sheet3.xml', $this->makeSheetXml([
+                ['STT', 'Tài khoản', 'Trạng thái', 'LINK VIDEO', 'SỐ LƯỢNG VIDEO', 'SỐ LƯỢNG LIVE', 'MÃ SẢN PHẨM', 'MÃ SPARK ADS'],
+                ['1', 'tracking.only', 'Đã hoàn thành', 'https://www.tiktok.com/@tracking.only/video/7712440779829988699', '1', '0', '1737318631265699030', ''],
+            ]));
+            $zip->close();
+
+            $results = app(SyncSampleSheets::class)->syncAll(localFiles: ['TEST_SHEET_FOREST' => $extraPath]);
+            $this->assertSame('synced', $results[0]['status']);
+            $this->assertSame(3, $results[0]['stats']['bookings_created']);
+            $this->assertTrue(Booking::visibleTo($beDau)->whereHas('creator', fn ($q) => $q->where('tiktok_id', 'thanhthuongnang'))->exists());
+            $this->assertTrue(Booking::visibleTo($beDau)->whereHas('creator', fn ($q) => $q->where('tiktok_id', 'tracking.only'))->exists());
+            $this->assertTrue(Video::where('video_key', '7712440779829988699')->exists());
+        } finally {
+            @unlink($extraPath);
+        }
+    }
+
     private function buildTestWorkbook(string $path): void
     {
         $zip = new ZipArchive;

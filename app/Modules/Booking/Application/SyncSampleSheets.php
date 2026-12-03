@@ -29,7 +29,7 @@ use Throwable;
 final class SyncSampleSheets
 {
     /** Bump when the sheet parser extracts new columns so the next sync refreshes existing rows once. */
-    private const PARSER_VERSION = 'v2';
+    private const PARSER_VERSION = 'v3';
 
     public function __construct(
         private SampleWorkbookReader $reader,
