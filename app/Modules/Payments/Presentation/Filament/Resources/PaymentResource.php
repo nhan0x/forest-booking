@@ -62,7 +62,7 @@ class PaymentResource extends Resource
             TextColumn::make('paid_at')->label('Ngày trả')->date('d/m/Y')->sortable(),
             TextColumn::make('reference')->label('Mã giao dịch')->searchable(),
             TextColumn::make('recorder.name')->label('Người ghi nhận'),
-        ])->defaultSort('paid_at', 'desc')->poll('15s')->striped()->description('Sổ ghi nhận tiền đã chuyển, không thực hiện chuyển khoản. Các khoản đã ghi được giữ nguyên để đối soát.');
+        ])->defaultSort('paid_at', 'desc')->poll('60s')->striped()->description('Sổ ghi nhận tiền đã chuyển, không thực hiện chuyển khoản. Các khoản đã ghi được giữ nguyên để đối soát.');
     }
 
     public static function getEloquentQuery(): Builder

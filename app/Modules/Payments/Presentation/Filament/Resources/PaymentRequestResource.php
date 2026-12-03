@@ -130,7 +130,7 @@ class PaymentRequestResource extends Resource
                     }
                     Notification::make()->title('Đã duyệt '.$approved.' khoản')->body($skipped ? implode("\n", $skipped) : null)->{$skipped ? 'warning' : 'success'}()->send();
                 })->deselectRecordsAfterCompletion(),
-        ])->defaultSort('id', 'desc')->striped()->poll('30s');
+        ])->defaultSort('id', 'desc')->striped()->poll('60s');
     }
 
     public static function getEloquentQuery(): Builder
