@@ -341,7 +341,7 @@ class BookingResource extends Resource
                         ->url(fn (Booking $r) => static::getUrl(parameters: ['action' => 'create', 'actionArguments' => ['from' => $r->id]])),
                     EditAction::make()->label('Sửa')->using(fn (Booking $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data, $record))),
                 ])->tooltip('Xem / sửa'),
-            ])->recordAction('view')->recordClasses(fn (Booking $record) => $record->is_overdue ? 'forest-overdue-row' : ($record->needs_reminder && ! static::isSampleOwner() ? 'forest-reminder-row' : null))->defaultSort('id', 'desc')->poll('15s')->emptyStateHeading('Chưa có đợt hợp tác')->striped();
+            ])->recordAction('view')->recordClasses(fn (Booking $record) => $record->is_overdue ? 'forest-overdue-row' : ($record->needs_reminder && ! static::isSampleOwner() ? 'forest-reminder-row' : null))->defaultSort('id', 'desc')->poll('60s')->emptyStateHeading('Chưa có đợt hợp tác')->striped();
     }
 
     /**
