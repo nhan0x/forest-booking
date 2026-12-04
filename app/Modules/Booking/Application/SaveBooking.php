@@ -5,6 +5,7 @@ namespace App\Modules\Booking\Application;
 use App\Models\User;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -24,6 +25,7 @@ final class SaveBooking
         if (auth()->user()->role === 'staff') {
             $data['owner_id'] = $booking?->owner_id ?? auth()->id();
         }
+        $data['owner_id'] ??= $booking?->owner_id ?? auth()->id();
         if ($isSampleOwner) {
             $data['fee'] ??= $booking?->fee ?? 0;
             $data['fee_type'] ??= $booking?->fee_type ?? 'batch';
@@ -49,7 +51,8 @@ final class SaveBooking
             'sample_tracking_status' => ['nullable', 'string', 'max:80'],
             'sample_live_count' => ['nullable', 'integer', 'min:0', 'max:1000'],
         ], ['fee.required' => 'Nhập phí đã thỏa thuận (0 nếu freecast).', 'fee_type.required' => 'Chọn phí tính cả đợt hay mỗi clip.'])->validate();
-        if (! User::whereKey($data['owner_id'])->where('role', 'staff')->exists()) {
+        $owner = User::whereKey($data['owner_id'])->whereIn('role', User::BOOKING_OWNER_ROLES)->first();
+        if (! $owner) {
             throw ValidationException::withMessages(['data.owner_id' => 'Chọn nhân viên phụ trách.']);
         }
         if (auth()->user()->role === 'staff') {
@@ -83,14 +86,27 @@ final class SaveBooking
             }
         }
 
-        return DB::transaction(function () use ($data, $booking) {
+        return DB::transaction(function () use ($data, $booking, $owner) {
             if (! $booking) {
                 $data['code'] = 'FH-'.now()->format('ym').'-'.Str::upper(Str::random(8));
+                $this->moveCreatorToBookingManager((int) $data['creator_id'], $owner);
             }
             $booking ??= new Booking;
             $booking->fill($data)->save();
 
             return $booking;
         });
+    }
+
+    /**
+     * A manager who books a KOC personally takes the KOC over in the directory, so it is no longer listed under the staff member who added it.
+     */
+    private function moveCreatorToBookingManager(int $creatorId, User $owner): void
+    {
+        if ($owner->role !== 'manager') {
+            return;
+        }
+
+        Creator::whereKey($creatorId)->where(fn ($q) => $q->whereNull('owner_id')->orWhere('owner_id', '!=', $owner->id))->first()?->update(['owner_id' => $owner->id]);
     }
 }

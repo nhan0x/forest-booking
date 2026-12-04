@@ -92,7 +92,7 @@ class Overview extends Page
 
         return [
             'd' => app(AdminDashboard::class)->build(auth()->user(), $this->month, $owner, $this->day),
-            'employees' => User::where('role', 'staff')->orderBy('name')->get(),
+            'employees' => User::bookingOwners()->get(),
             'focused' => $owner ? User::find($owner) : null,
         ];
     }

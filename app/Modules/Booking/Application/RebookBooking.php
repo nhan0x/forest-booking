@@ -49,6 +49,7 @@ final class RebookBooking
             if (! $source) {
                 return [
                     'creator_id' => (int) $creatorId,
+                    'owner_id' => $viewer->id,
                     'cooperation_month' => today()->format('Y-m'),
                     'sample_status' => $isSampleOwner ? 'sent' : 'pending',
                     'sent_at' => today()->toDateString(),
@@ -61,7 +62,7 @@ final class RebookBooking
 
         $prefill = [
             'creator_id' => $source->creator_id,
-            'owner_id' => $viewer->role === 'staff' ? $viewer->id : $source->owner_id,
+            'owner_id' => $viewer->id,
             'cooperation_month' => today()->format('Y-m'),
             'fee' => $isSampleOwner ? 0 : $source->fee,
             'fee_type' => $isSampleOwner ? 'batch' : (in_array($source->fee_type, ['batch', 'clip'], true) ? $source->fee_type : null),

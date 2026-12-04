@@ -19,7 +19,7 @@ final class BookingOverview
     public function day(User $user, string $date, ?int $owner = null): array
     {
         $day = CarbonImmutable::parse($date)->startOfDay();
-        $staff = User::where('role', 'staff')->where('is_active', true)->when($owner, fn ($q) => $q->whereKey($owner))->orderBy('name')->get();
+        $staff = User::bookingOwners()->where('is_active', true)->when($owner, fn ($q) => $q->whereKey($owner))->orderBy('name')->get();
         $bookings = Booking::visibleTo($user)->whereIn('owner_id', $staff->pluck('id'))->where('status', 'active')->with(['videos', 'payments'])->get();
         $videos = Video::whereDate('published_at', $day)->whereHas('booking', fn ($q) => $q->whereIn('owner_id', $staff->pluck('id')))->with('booking')->get();
         $rows = $staff->map(function (User $person) use ($bookings, $videos, $day) {
@@ -56,7 +56,7 @@ final class BookingOverview
         $peakDay = $daily->sortDesc()->keys()->first();
         $rhythm = ['peakDay' => $peakDay, 'peak' => $peakDay ? $daily[$peakDay] : 0, 'average' => $lastDay ? round($videos->count() / $lastDay, 1) : 0,
             'emptyDays' => collect(range(1, $lastDay))->reject(fn (int $d) => $daily->has($d))->count(), 'daysCounted' => $lastDay];
-        $members = User::where('role', 'staff')->when($user->role === 'staff', fn ($q) => $q->whereKey($user->id))->when($owner, fn ($q) => $q->whereKey($owner))->get()->map(function ($person) use ($cohort, $videos) {
+        $members = User::bookingOwners()->when($user->role === 'staff', fn ($q) => $q->whereKey($user->id))->when($owner, fn ($q) => $q->whereKey($owner))->get()->map(function ($person) use ($cohort, $videos) {
             $b = $cohort->where('owner_id', $person->id);
             $v = $videos->filter(fn ($v) => $v->booking->owner_id === $person->id);
 

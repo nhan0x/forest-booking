@@ -54,8 +54,8 @@ class CreatorResource extends Resource
             TextInput::make('tiktok_id')->label('ID TikTok')->required()->maxLength(255)->regex('/^[a-zA-Z0-9._]+$/')->unique(ignoreRecord: true)->validationMessages(['unique' => 'KOC này đã có trong danh bạ. Vào Hợp tác → Thêm hợp tác và tìm theo ID để book; hệ thống sẽ báo nếu nhân viên khác đang làm với KOC này.'])->helperText('Không nhập @ hoặc đường dẫn.'),
             Textarea::make('contact')->label('SĐT và địa chỉ')->helperText('Ghi SĐT và địa chỉ nhận mẫu, ví dụ: 0912 345 678 - 12 Lê Lợi, P. Bến Nghé, Q.1, TP.HCM. Danh bạ tự tách SĐT và địa chỉ để chép nhanh.')->rows(3)->columnSpanFull(),
             Select::make('owner_id')->label('Nhân viên phụ trách')->options(fn () => User::whereIn('role', ['staff', 'manager'])->where('is_active', true)->orderBy('name')->get()->pluck('display_name', 'id'))
-                ->required(fn () => auth()->user()->role === 'manager')->visible(fn () => auth()->user()->role === 'manager')
-                ->helperText('Người theo dõi KOC này. Nhân viên thêm KOC mới thì tự là người phụ trách.'),
+                ->required(fn () => auth()->user()->role === 'manager')->visible(fn (string $operation) => auth()->user()->role === 'manager' && $operation === 'edit')
+                ->helperText('Người theo dõi KOC này. Ai thêm KOC mới (kể cả quản lý) thì tự là người phụ trách.'),
             Select::make('rating')->label('Đánh giá')->options(self::RATINGS)->default('normal')->required()->disabled(fn () => auth()->user()->role !== 'manager')->helperText('Chỉ quản lý đổi. "Không book" sẽ chặn tạo đợt mới nếu chưa xác nhận.'),
             Textarea::make('rating_note')->label('Lý do đánh giá')->disabled(fn () => auth()->user()->role !== 'manager'),
         ])->columns(2);
@@ -68,7 +68,8 @@ class CreatorResource extends Resource
             TextColumn::make('owner.display_name')->label('Phụ trách')->placeholder('Chưa rõ')->wrap()->badge()->color(fn ($state) => $state ? 'gray' : 'warning')
                 ->visible(fn () => ! SampleBrandWorkspace::isOwner(auth()->user()))
                 ->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('owner', fn ($owner) => $owner->where('name', 'like', '%'.$search.'%')->orWhere('zalo_name', 'like', '%'.$search.'%'))),
-            TextColumn::make('tiktok_id')->label('ID TikTok')->searchable()
+            TextColumn::make('tiktok_id')->label('ID TikTok')
+                ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('tiktok_id', 'like', '%'.ltrim(trim($search), '@').'%'))
                 ->copyable()->copyMessage('Đã chép ID TikTok')->icon('heroicon-o-clipboard-document')->iconPosition('after')->color('gray'),
             TextColumn::make('sample_brands')->label('Brand đang làm')
                 ->visible(fn () => SampleBrandWorkspace::isOwner(auth()->user()))
@@ -80,7 +81,7 @@ class CreatorResource extends Resource
                 ->state(fn (Creator $r) => ContactCard::parse($r->contact)['phones'] ?: null)
                 ->listWithLineBreaks()->fontFamily('mono')->placeholder('Chưa có SĐT')
                 ->copyable()->copyMessage('Đã chép SĐT')->icon('heroicon-o-clipboard-document')->iconPosition('after')
-                ->searchable(query: fn (Builder $query, string $search): Builder => $query->where('contact', 'like', '%'.(preg_replace('/\D/', '', $search) ?: $search).'%')),
+                ->searchable(query: fn (Builder $query, string $search): Builder => static::phoneSearch($query, $search)),
             TextColumn::make('address')->label('Địa chỉ nhận mẫu')
                 ->state(fn (Creator $r) => ContactCard::parse($r->contact)['address'])
                 ->wrap()->placeholder('Chưa có địa chỉ')
@@ -147,6 +148,20 @@ class CreatorResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()->visibleTo(auth()->user());
+    }
+
+    /**
+     * Match by phone only when the search looks like a phone number (digits, spaces, dots, dashes, +).
+     * Stripping letters from any search would turn "ulatrou55" into "55" and flood the list with unrelated KOCs.
+     */
+    public static function phoneSearch(Builder $query, string $search): Builder
+    {
+        $digits = preg_replace('/\D/', '', $search);
+        if (! preg_match('/^[\d\s.\-+()]+$/', trim($search)) || strlen($digits) < 3) {
+            return $query->whereRaw('1 = 0');
+        }
+
+        return $query->where('contact', 'like', '%'.$digits.'%');
     }
 
     /** @var array<string, string> */

@@ -79,6 +79,6 @@ class CostReportPage extends Page
 
     protected function getViewData(): array
     {
-        return ['report' => $this->report(), 'employees' => User::where('role', 'staff')->get(), 'groups' => CostReport::GROUPS];
+        return ['report' => $this->report(), 'employees' => User::bookingOwners()->get(), 'groups' => CostReport::GROUPS];
     }
 }

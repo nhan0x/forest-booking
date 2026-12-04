@@ -85,10 +85,11 @@ class BookingResource extends Resource
                         Textarea::make('contact')->label('SĐT và địa chỉ nhận mẫu')->rows(3),
                     ])
                     ->createOptionModalHeading('Thêm KOC mới')
-                    ->createOptionUsing(fn (array $data, Get $get) => Creator::create([...$data, 'tiktok_id' => strtolower(ltrim($data['tiktok_id'], '@')), 'created_by' => auth()->id(), 'owner_id' => auth()->user()->role === 'staff' ? auth()->id() : ($get('owner_id') ?: null)])->getKey())
+                    ->createOptionUsing(fn (array $data) => Creator::create([...$data, 'tiktok_id' => strtolower(ltrim($data['tiktok_id'], '@')), 'created_by' => auth()->id(), 'owner_id' => auth()->id()])->getKey())
                     ->helperText(fn (Get $get, ?Booking $record) => implode(' ', static::conflictWarnings($get, $record)) ?: (app(RebookBooking::class)->history($get('creator_id') ? (int) $get('creator_id') : null, $record?->id) ?? 'Gõ ID TikTok để tìm. KOC mới: bấm dấu + bên cạnh.')),
                 Checkbox::make('acknowledge_conflict')->label('Đã trao đổi với người đang book / quản lý, vẫn book')->visible(fn (Get $get, ?Booking $record) => static::conflictWarnings($get, $record) !== [])->dehydrated()->columnSpanFull(),
-                Select::make('owner_id')->label('Người phụ trách')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))->required()->live()->visible(fn () => auth()->user()->role !== 'staff'),
+                Select::make('owner_id')->label('Người phụ trách')->options(fn () => User::bookingOwners()->pluck('name', 'id'))->default(fn () => auth()->id())->required()->live()->visible(fn () => auth()->user()->role !== 'staff')
+                    ->helperText('Mặc định là bạn. Quản lý tự book KOC của nhân viên khác thì KOC chuyển sang quản lý phụ trách.'),
                 TextInput::make('cooperation_month')->label('Tháng hợp tác')->type('month')->required()->live(onBlur: true)
                     ->default(fn () => today()->format('Y-m'))->formatStateUsing(fn ($state) => $state ? Carbon::parse($state)->format('Y-m') : null),
                 MoneyInput::make('fee')->label('Phí đã thỏa thuận')->required(fn (?Booking $record) => $record === null || $record->fee !== null)->helperText('Nhập 0 nếu freecast.'),
@@ -281,7 +282,7 @@ class BookingResource extends Resource
         ];
 
         return $table->columns($columns)->filters([
-            SelectFilter::make('owner_id')->label('Nhân viên')->options(User::where('role', 'staff')->pluck('name', 'id'))->visible(fn () => auth()->user()->role !== 'staff'),
+            SelectFilter::make('owner_id')->label('Nhân viên')->options(fn () => User::bookingOwners()->pluck('name', 'id'))->visible(fn () => auth()->user()->role !== 'staff'),
             SelectFilter::make('cooperation_month')->label('Tháng hợp tác')->options(fn () => Booking::visibleTo(auth()->user())->select('cooperation_month')->distinct()->orderByDesc('cooperation_month')->pluck('cooperation_month', 'cooperation_month')->map(fn ($s) => Carbon::parse($s)->format('m/Y'))),
             SelectFilter::make('stage')->label('Bước')->options(BookingStage::options())->multiple()->visible(fn () => ! static::isSampleOwner()),
         ])->filtersTriggerAction(fn (Action $action) => $action->button()->label('Lọc'))

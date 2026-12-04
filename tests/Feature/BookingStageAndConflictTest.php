@@ -64,6 +64,30 @@ class BookingStageAndConflictTest extends TestCase
         $this->assertSame(BookingStage::Done, $booking->fresh()->stage);
     }
 
+    public function test_manager_who_books_a_staff_members_koc_owns_the_booking_and_takes_over_the_koc(): void
+    {
+        $manager = User::where('role', 'manager')->firstOrFail();
+        $creator = Creator::create(['name' => 'KOC của Thảo', 'tiktok_id' => 'thao.old.koc', 'created_by' => $this->thao->id, 'owner_id' => $this->thao->id]);
+        $this->actingAs($manager);
+
+        $booking = app(SaveBooking::class)->handle($this->input($creator, $manager));
+
+        $this->assertSame($manager->id, $booking->fresh()->owner_id);
+        $this->assertSame($manager->id, $creator->fresh()->owner_id);
+    }
+
+    public function test_manager_who_assigns_a_booking_to_staff_leaves_the_koc_owner_alone(): void
+    {
+        $manager = User::where('role', 'manager')->firstOrFail();
+        $creator = Creator::create(['name' => 'KOC của Thảo', 'tiktok_id' => 'thao.kept.koc', 'created_by' => $this->thao->id, 'owner_id' => $this->thao->id]);
+        $this->actingAs($manager);
+
+        $booking = app(SaveBooking::class)->handle($this->input($creator, $this->ngan, ['acknowledge_conflict' => true]));
+
+        $this->assertSame($this->ngan->id, $booking->fresh()->owner_id);
+        $this->assertSame($this->thao->id, $creator->fresh()->owner_id);
+    }
+
     public function test_overdue_when_deadline_passed_without_enough_clips(): void
     {
         $booking = Booking::where('status', 'active')->firstOrFail();
