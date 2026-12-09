@@ -85,11 +85,11 @@ class AdminDashboardTest extends TestCase
 
         Livewire::test(Overview::class)
             ->assertSee('Chào Quản lý')
-            ->assertSee('Cần xử lý')->assertSee('Quá hạn thanh toán')->assertSee('Quá hạn air')
-            ->assertSee('Đợt hợp tác mới')->assertSee('▲ 1 so với tháng trước (0)')
-            ->assertSee('Các đợt tháng '.today()->format('m/Y').' đang ở đâu')
-            ->assertSee('KOC đăng nhiều nhất tháng')->assertSee('@page.koc')
-            ->assertSee('Hiệu quả từng nhân viên')
+            ->assertSee('Quá hạn thanh toán')->assertSee('Quá hạn air')
+            ->assertSee('Đợt mới')->assertSee('+1')
+            ->assertSee('Tiến độ · '.today()->format('m/Y'))
+            ->assertSee('Top KOC')->assertSee('@page.koc')
+            ->assertSee('Hiệu quả nhân viên')
             ->assertSee('/admin/bookings?tab=overdue', false);
     }
 
@@ -99,7 +99,7 @@ class AdminDashboardTest extends TestCase
 
         Livewire::test(Overview::class)->assertDontSee('Quay lại xem cả đội')
             ->call('$set', 'owner', (string) $this->staff->id)
-            ->assertSee('Đang xem trang riêng của')->assertSee('Thu An')->assertSee('Quay lại xem cả đội')
+            ->assertSee('Đang lọc riêng')->assertSee('Thu An')->assertSee('Quay lại xem cả đội')
             ->call('$set', 'owner', '')->assertDontSee('Quay lại xem cả đội');
     }
 

@@ -37,23 +37,23 @@ class UserResource extends Resource
     {
         return $schema->components([
             TextInput::make('name')->label('Họ tên')->required()->maxLength(255),
-            TextInput::make('zalo_name')->label('Tên Zalo (tên dùng nhắn KOC)')->maxLength(255)->helperText('Tên nhân viên dùng khi liên lạc với KOC trên Zalo, nếu khác họ tên thật. Hồ sơ KOC hiện kèm tên này để biết ai là ai.'),
-            TextInput::make('email')->label('Email đăng nhập')->email()->required()->unique(ignoreRecord: true)->maxLength(255),
-            Select::make('role')->label('Quyền truy cập')->options(['manager' => 'Quản lý (admin)', 'staff' => 'Nhân viên', 'finance' => 'Kế toán'])->default('staff')->required()->in(['manager', 'staff', 'finance'])->helperText('Nhân viên chỉ quản lý booking và clip được phân công.'),
-            Toggle::make('is_active')->label('Cho phép đăng nhập')->default(true)->helperText('Tắt để khóa truy cập khi nhân viên nghỉ việc.'),
-            TextInput::make('password')->label('Mật khẩu')->password()->revealable()->minLength(12)->maxLength(255)->required(fn (string $operation): bool => $operation === 'create')->dehydrated(fn (?string $state): bool => filled($state))->helperText('Tối thiểu 12 ký tự. Khi sửa, để trống để giữ mật khẩu hiện tại.'),
+            TextInput::make('zalo_name')->label('Tên Zalo')->maxLength(255)->placeholder('Nếu khác họ tên'),
+            TextInput::make('email')->label('Email')->email()->required()->unique(ignoreRecord: true)->maxLength(255),
+            Select::make('role')->label('Quyền')->options(['manager' => 'Quản lý', 'staff' => 'Nhân viên', 'finance' => 'Kế toán'])->default('staff')->required()->in(['manager', 'staff', 'finance']),
+            Toggle::make('is_active')->label('Hoạt động')->default(true),
+            TextInput::make('password')->label('Mật khẩu')->password()->revealable()->minLength(12)->maxLength(255)->required(fn (string $operation): bool => $operation === 'create')->dehydrated(fn (?string $state): bool => filled($state))->placeholder('Tối thiểu 12 ký tự'),
         ])->columns(2);
     }
 
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('name')->label('Họ tên')->searchable(),
-            TextColumn::make('zalo_name')->label('Tên Zalo')->placeholder('—')->searchable(),
-            TextColumn::make('email')->label('Email đăng nhập')->searchable(),
-            TextColumn::make('role')->label('Quyền')->formatStateUsing(fn (string $state): string => ['manager' => 'Quản lý (admin)', 'staff' => 'Nhân viên', 'finance' => 'Kế toán'][$state] ?? $state)->badge(),
-            IconColumn::make('is_active')->label('Đang hoạt động')->boolean(),
-        ])->recordActions([EditAction::make()->label('Sửa / Đổi mật khẩu')])->defaultSort('id', 'desc')->striped();
+            TextColumn::make('name')->label('Họ tên')->weight('medium')->searchable(),
+            TextColumn::make('zalo_name')->label('Zalo')->placeholder('—')->searchable(),
+            TextColumn::make('email')->label('Email')->searchable(),
+            TextColumn::make('role')->label('Quyền')->formatStateUsing(fn (string $state): string => ['manager' => 'Quản lý', 'staff' => 'Nhân viên', 'finance' => 'Kế toán'][$state] ?? $state)->badge(),
+            IconColumn::make('is_active')->label('Hoạt động')->boolean(),
+        ])->recordActions([EditAction::make()->label('Sửa')->iconButton()->tooltip('Sửa')])->defaultSort('id', 'desc');
     }
 
     public static function getPages(): array

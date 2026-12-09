@@ -38,31 +38,29 @@ class PaymentResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            Select::make('kind')->label('Loại')->options(fn () => auth()->user()->role === 'manager' ? ['refund' => 'KOC hoàn tiền', 'payment' => 'Chi trực tiếp'] : ['refund' => 'KOC hoàn tiền'])->default('refund')->required()->live()
-                ->helperText('Khoản chi thông thường: dùng màn hình Video để ghi "Đã chuyển".'),
+            Select::make('kind')->label('Loại')->options(fn () => auth()->user()->role === 'manager' ? ['refund' => 'KOC hoàn tiền', 'payment' => 'Chi trực tiếp'] : ['refund' => 'KOC hoàn tiền'])->default('refund')->required()->live(),
             Select::make('booking_id')->label('Đợt')->searchable()->required()
                 ->options(fn (Get $get) => Booking::whereNotNull('fee')->with(['creator', 'videos', 'payments'])->get()
                     ->filter(fn ($b) => $get('kind') === 'payment' ? $b->balance > 0 : $b->paid > 0)
                     ->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.($get('kind') === 'payment' ? 'còn '.number_format((int) $b->balance, 0, ',', '.') : 'đã trả '.number_format($b->paid, 0, ',', '.')).'đ'])),
             MoneyInput::make('amount')->label('Số tiền')->minValue(1)->required(),
-            DatePicker::make('paid_at')->label('Ngày chuyển tiền')->default(today())->required()->maxDate(today()),
-            TextInput::make('reference')->label('Mã giao dịch / chứng từ')->maxLength(255),
-            Textarea::make('notes')->label('Ghi chú')->maxLength(2000)->columnSpanFull(),
+            DatePicker::make('paid_at')->label('Ngày chuyển')->default(today())->required()->maxDate(today()),
+            TextInput::make('reference')->label('Mã giao dịch')->maxLength(255),
+            Textarea::make('notes')->label('Ghi chú')->rows(2)->maxLength(2000)->columnSpanFull(),
         ])->columns(2);
     }
 
     public static function table(Table $table): Table
     {
         return $table->columns([
-            TextColumn::make('booking.code')->label('Mã đợt')->searchable(),
-            TextColumn::make('booking.creator.name')->label('KOC')->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('booking', fn (Builder $booking) => $booking->matchingSearch($search))),
-            TextColumn::make('booking.owner.name')->label('Phụ trách'),
+            TextColumn::make('booking.creator.name')->label('KOC')->weight('medium')->description(fn (Payment $r) => $r->booking->code)->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('booking', fn (Builder $booking) => $booking->matchingSearch($search))),
+            TextColumn::make('booking.owner.name')->label('Phụ trách')->toggleable(isToggledHiddenByDefault: true),
             TextColumn::make('amount')->label('Số tiền')->formatStateUsing(fn ($state) => Money::format($state))->sortable()->color(fn (Payment $r) => $r->kind === 'refund' ? 'danger' : null)
-                ->description(fn (Payment $r) => $r->kind === 'refund' ? 'KOC hoàn tiền' : ($r->video_id ? 'Theo video #'.$r->video_id : ($r->payment_request_id ? 'Theo đề xuất #'.$r->payment_request_id : 'Chi trực tiếp'))),
+                ->description(fn (Payment $r) => $r->kind === 'refund' ? 'Hoàn tiền' : ($r->video_id ? 'Video #'.$r->video_id : ($r->payment_request_id ? 'Đề xuất #'.$r->payment_request_id : 'Chi trực tiếp'))),
             TextColumn::make('paid_at')->label('Ngày trả')->date('d/m/Y')->sortable(),
-            TextColumn::make('reference')->label('Mã giao dịch')->searchable(),
-            TextColumn::make('recorder.name')->label('Người ghi nhận'),
-        ])->defaultSort('paid_at', 'desc')->poll('60s')->striped()->description('Sổ ghi nhận tiền đã chuyển, không thực hiện chuyển khoản. Các khoản đã ghi được giữ nguyên để đối soát.');
+            TextColumn::make('reference')->label('Mã GD')->searchable()->placeholder('—'),
+            TextColumn::make('recorder.name')->label('Người ghi')->toggleable(isToggledHiddenByDefault: true),
+        ])->defaultSort('paid_at', 'desc')->poll('60s');
     }
 
     public static function getEloquentQuery(): Builder

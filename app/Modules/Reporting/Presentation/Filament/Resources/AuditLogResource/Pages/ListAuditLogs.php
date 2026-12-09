@@ -9,5 +9,5 @@ class ListAuditLogs extends ListRecords
 {
     protected static string $resource = AuditLogResource::class;
 
-    protected ?string $subheading = 'Ai đã sửa gì, lúc nào. Chỉ quản lý và kế toán xem được; nhật ký không sửa hay xóa được.';
+    protected ?string $subheading = null;
 }

@@ -52,7 +52,7 @@ class CostReportPage extends Page
 
     public function getSubheading(): ?string
     {
-        return 'Phí booking so với GMV clip mang về. ROAS = GMV ÷ phí. Đợt chưa rõ phí được đếm riêng, không cộng vào chi phí.';
+        return null;
     }
 
     /**

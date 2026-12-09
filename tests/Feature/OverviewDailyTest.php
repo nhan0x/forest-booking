@@ -74,15 +74,15 @@ class OverviewDailyTest extends TestCase
         $this->actingAs($this->manager);
 
         Livewire::test(Overview::class)
-            ->assertSee('Hôm nay theo nhân viên')
-            ->assertSee('Video KOC đăng mỗi ngày')
-            ->assertSee('Ngày không có clip')
+            ->assertSee('Hôm nay')
+            ->assertSee('Video theo ngày')
+            ->assertSee('Trống')
             ->assertSee('450.000đ')
             ->call('$set', 'owner', (string) $this->binh->id)
-            ->assertSee('Đang xem trang riêng của')->assertSee('Bình')
+            ->assertSee('Đang lọc riêng')->assertSee('Bình')
             ->assertDontSee('300.000đ');
 
-        $this->get('/admin/overview?nhan-vien='.$this->an->id)->assertOk()->assertSee('Đang xem trang riêng của');
+        $this->get('/admin/overview?nhan-vien='.$this->an->id)->assertOk()->assertSee('Đang lọc riêng');
     }
 
     public function test_money_is_shown_as_dots_and_d_suffix(): void

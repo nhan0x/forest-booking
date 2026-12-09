@@ -17,14 +17,14 @@ class ListVideoMetrics extends ListRecords
 {
     protected static string $resource = VideoMetricResource::class;
 
-    protected ?string $subheading = 'GMV và số món theo từng video, khớp với clip đã book theo ID video. Mỗi kỳ dữ liệu chỉ nhập một lần; nhập lại đúng kỳ đó sẽ thay dữ liệu cũ.';
+    protected ?string $subheading = null;
 
     protected function getHeaderActions(): array
     {
         return [
             Action::make('upload')->label('Tải file GMV')->icon('heroicon-o-arrow-up-tray')
                 ->visible(fn () => in_array(auth()->user()->role, ['manager', 'finance'], true))
-                ->modalDescription('File .xlsx hoặc .csv xuất từ Seller Center (hoặc file Booking có tab "VIDEO ĐANG RA ĐƠN"). Cần cột link video và cột GMV.')
+                ->modalDescription('File .xlsx hoặc .csv có cột link video và GMV.')
                 ->schema([
                     FileUpload::make('file')->label('File')->disk('local')->directory('imports/gmv')->visibility('private')->storeFileNamesIn('file_name')->required()
                         ->acceptedFileTypes(['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'text/csv', 'text/plain', 'application/vnd.ms-excel'])->maxSize(20480),

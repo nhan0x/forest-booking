@@ -29,7 +29,7 @@ class ManageVideos extends ManageRecords
     public function getSubheading(): ?string
     {
         if (auth()->user()?->role === 'finance') {
-            return 'Danh sách video đã có mã ads chờ thanh toán (hạn '.Video::PAYMENT_DUE_DAYS.' ngày từ khi có mã ads). Bấm "Đã chuyển" sau khi chuyển khoản để ghi vào Sổ đã chuyển.';
+            return 'Video có mã ads, chờ chuyển khoản (hạn '.Video::PAYMENT_DUE_DAYS.' ngày).';
         }
 
         return null;
@@ -40,7 +40,7 @@ class ManageVideos extends ManageRecords
         $isSampleOwner = SampleBrandWorkspace::isOwner(auth()->user());
 
         return [
-            Action::make('exportTransfers')->label('Xuất danh sách chuyển khoản')->icon('heroicon-o-arrow-down-tray')->color('gray')
+            Action::make('exportTransfers')->label('Xuất CK')->icon('heroicon-o-arrow-down-tray')->color('gray')
                 ->visible(fn () => ! $isSampleOwner && in_array(auth()->user()->role, ['manager', 'finance'], true))
                 ->action(fn () => XlsxWriter::download(
                     'chuyen-khoan-'.now()->format('Ymd-Hi').'.xlsx',
@@ -67,8 +67,8 @@ class ManageVideos extends ManageRecords
                 )),
             Action::make('bulkAdd')->label('Dán nhiều link')->icon('heroicon-o-clipboard-document-list')->color('gray')
                 ->visible(fn () => Gate::allows('create', Video::class))
-                ->modalHeading('Thêm nhiều video vào một đợt')
-                ->modalDescription('Dán mỗi link một dòng. Link rút gọn vt.tiktok.com sẽ tự mở để lấy ID video; link trùng sẽ bị bỏ qua và báo lại.')
+                ->modalHeading('Thêm nhiều video')
+                ->modalDescription('Mỗi link một dòng. Link trùng sẽ tự bỏ qua.')
                 ->schema([
                     Select::make('booking_id')->label('Đợt hợp tác')
                         ->options(fn () => Booking::visibleTo(auth()->user())->where('status', 'active')->with('creator')->latest('id')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))
@@ -82,12 +82,12 @@ class ManageVideos extends ManageRecords
                                 $set('payee', SaveVideo::suggestedPayee($booking));
                             }
                         }),
-                    Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => Product::options())->required(),
+                    Select::make('product_id')->label('Sản phẩm')->options(fn () => Product::options())->required(),
                     DatePicker::make('published_at')->label('Ngày đăng')->default(today())->required(),
-                    DatePicker::make('payment_due_at')->label('Hạn thanh toán')->visible(! $isSampleOwner)->helperText('Để trống sẽ tự gợi ý +'.Video::PAYMENT_DUE_DAYS.' ngày nếu có mã ads.'),
-                    Textarea::make('ads_code')->label('Mã ads (nếu dùng chung)')->rows(2),
-                    Textarea::make('payee')->label('Thông tin thanh toán KOC')->rows(2)->maxLength(2000)->visible(! $isSampleOwner),
-                    Textarea::make('links')->label('Các link video')->rows(8)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
+                    DatePicker::make('payment_due_at')->label('Hạn thanh toán')->visible(! $isSampleOwner)->placeholder('Mặc định +'.Video::PAYMENT_DUE_DAYS.' ngày'),
+                    Textarea::make('ads_code')->label('Mã ads')->rows(2),
+                    Textarea::make('payee')->label('Thông tin thanh toán')->rows(2)->maxLength(2000)->visible(! $isSampleOwner),
+                    Textarea::make('links')->label('Link video')->rows(6)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
                 ])
                 ->action(function (array $data): void {
                     $result = app(BulkAddVideos::class)->handle($data);
@@ -99,7 +99,7 @@ class ManageVideos extends ManageRecords
                         ->persistent((bool) $result['failed'])
                         ->send();
                 }),
-            CreateAction::make()->label('Thêm video')->modalHeading('Thêm một video')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data))),
+            CreateAction::make()->label('Thêm video')->modalHeading('Thêm video')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data))),
         ];
     }
 }

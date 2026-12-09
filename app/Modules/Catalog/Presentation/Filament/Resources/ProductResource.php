@@ -41,15 +41,14 @@ class ProductResource extends Resource
     {
         return $schema->components([
             TextInput::make('brand')->label('Thương hiệu')->required()->maxLength(100)
-                ->datalist(fn () => Product::distinct()->orderBy('brand')->pluck('brand')->all())->helperText('Chọn có sẵn hoặc gõ thương hiệu mới.'),
+                ->datalist(fn () => Product::distinct()->orderBy('brand')->pluck('brand')->all()),
             TextInput::make('name')->label('Tên sản phẩm')->required()->maxLength(150)
                 ->unique(ignoreRecord: true, modifyRuleUsing: fn (Unique $rule, callable $get) => $rule->where('brand', $get('brand')))
                 ->validationMessages(['unique' => 'Thương hiệu này đã có sản phẩm cùng tên.']),
-            TextInput::make('sku')->label('Mã SKU')->maxLength(100),
-            MoneyInput::make('sample_cost')->label('Giá vốn một bộ mẫu')->helperText('Để tính chi phí mẫu gửi KOC (không bắt buộc).'),
-            TagsInput::make('aliases')->label('Tên cũ trong Sheet')->placeholder('Gõ rồi Enter')->columnSpanFull()
-                ->helperText('Các cách nhân viên hay ghi tên sản phẩm này trong Google Sheets. Khi nhập file, các tên này tự gộp về sản phẩm này.'),
-            Toggle::make('is_active')->label('Đang book')->default(true)->helperText('Tắt để ẩn khỏi các ô chọn. Video cũ vẫn giữ sản phẩm.'),
+            TextInput::make('sku')->label('SKU')->maxLength(100),
+            MoneyInput::make('sample_cost')->label('Giá vốn mẫu'),
+            TagsInput::make('aliases')->label('Tên khác')->placeholder('Nhập rồi Enter')->columnSpanFull(),
+            Toggle::make('is_active')->label('Đang book')->default(true),
         ])->columns(2);
     }
 
@@ -58,16 +57,16 @@ class ProductResource extends Resource
         return $table->columns([
             TextColumn::make('brand')->label('Thương hiệu')->badge()->color('gray')->sortable(),
             TextColumn::make('name')->label('Sản phẩm')->weight('medium')->searchable()->description(fn (Product $r) => $r->sku),
-            TextColumn::make('aliases')->label('Tên cũ trong Sheet')->badge()->color('info')->placeholder('—'),
-            TextColumn::make('sample_cost')->label('Giá vốn mẫu')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('—'),
-            TextColumn::make('videos_count')->counts('videos')->label('Số video')->numeric()->sortable(),
+            TextColumn::make('aliases')->label('Tên khác')->badge()->color('info')->placeholder('—')->toggleable(isToggledHiddenByDefault: true),
+            TextColumn::make('sample_cost')->label('Giá vốn')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('—'),
+            TextColumn::make('videos_count')->counts('videos')->label('Video')->numeric()->sortable(),
             ToggleColumn::make('is_active')->label('Đang book')->disabled(fn () => auth()->user()->role !== 'manager'),
         ])->filters([
             SelectFilter::make('brand')->label('Thương hiệu')->options(fn () => Product::distinct()->orderBy('brand')->pluck('brand', 'brand')),
             TernaryFilter::make('is_active')->label('Trạng thái')->trueLabel('Đang book')->falseLabel('Đã ẩn'),
-        ])->recordActions([EditAction::make()->label('Sửa')])
+        ])->recordActions([EditAction::make()->label('Sửa')->iconButton()->tooltip('Sửa')])
             ->defaultSort(fn (Builder $query) => $query->orderBy('brand')->orderBy('sort')->orderBy('name'))
-            ->paginated(false)->striped();
+            ->paginated(false);
     }
 
     public static function getPages(): array

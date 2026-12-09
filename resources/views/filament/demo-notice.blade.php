@@ -1,1 +1,7 @@
-@if(app()->environment('staging') || (app()->environment('local', 'testing') && config('database.connections.mariadb.database') === 'forest_booking'))<div class="forest-login-note"><b>BẢN DEMO · DỮ LIỆU GIẢ LẬP</b><p>Quản lý: admin@forest.test<br>Nhân viên: thao@forest.test<br>Kế toán: finance@forest.test</p><p>Mật khẩu chung: <code>ForestDemo!2026</code></p></div>@endif
+@if(app()->environment('staging') || (app()->environment('local', 'testing') && config('database.connections.mariadb.database') === 'forest_booking'))
+<div class="forest-login-note">
+    <b>Tài khoản thử nghiệm</b>
+    <div>Quản lý: <code>admin@forest.test</code> · Nhân viên: <code>thao@forest.test</code> · Kế toán: <code>finance@forest.test</code></div>
+    <div>Mật khẩu: <code>ForestDemo!2026</code></div>
+</div>
+@endif
