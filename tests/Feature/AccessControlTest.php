@@ -89,7 +89,7 @@ class AccessControlTest extends TestCase
         $this->assertDatabaseHas('payments', ['reference' => 'TEST-REFUND', 'recorded_by' => auth()->id(), 'amount' => 10000, 'kind' => 'refund']);
         $this->assertSame($before - 10000, $paid->fresh()->paid);
 
-        $this->expectExceptionMessage('Chọn khoản đề xuất đã được quản lý duyệt');
+        $this->expectExceptionMessage('Chọn video đã có mã ads để ghi nhận chuyển khoản');
         app(RecordPayment::class)->handle(['booking_id' => $paid->id, 'amount' => 1000, 'paid_at' => today()->toDateString()]);
     }
 }

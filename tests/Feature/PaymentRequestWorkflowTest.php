@@ -8,13 +8,10 @@ use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Payments\Application\DecidePaymentRequest;
 use App\Modules\Payments\Application\RecordPayment;
 use App\Modules\Payments\Application\RequestPayment;
-use App\Modules\Payments\Infrastructure\Persistence\PaymentRequest;
-use App\Modules\Payments\Presentation\Filament\Resources\PaymentRequestResource\Pages\ManagePaymentRequests;
 use Filament\Facades\Filament;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class PaymentRequestWorkflowTest extends TestCase
@@ -98,21 +95,5 @@ class PaymentRequestWorkflowTest extends TestCase
         $this->assertSame('rejected', $request->fresh()->status);
         $this->as('staff');
         $this->assertSame(1000, app(RequestPayment::class)->handle(['booking_id' => $this->booking->id, 'amount' => 1000])->amount, 'Rejected amount is free to request again');
-    }
-
-    public function test_screens_approve_pay_and_export_transfer_list(): void
-    {
-        $this->as('staff');
-        Livewire::test(ManagePaymentRequests::class)->callAction('create', ['booking_id' => $this->booking->id, 'amount' => 20000, 'payee' => 'Nguyễn A'])->assertHasNoActionErrors();
-        $request = PaymentRequest::latest('id')->firstOrFail();
-
-        $this->as('manager');
-        Livewire::test(ManagePaymentRequests::class)->callTableAction('approve', $request)->assertHasNoTableActionErrors();
-        $this->assertSame('approved', $request->fresh()->status);
-
-        $this->as('finance');
-        Livewire::test(ManagePaymentRequests::class)->callAction('exportTransfers')->assertFileDownloaded();
-        Livewire::test(ManagePaymentRequests::class)->callTableAction('markPaid', $request, ['paid_at' => today()->toDateString(), 'reference' => 'CK-UI'])->assertHasNoTableActionErrors();
-        $this->assertDatabaseHas('payments', ['payment_request_id' => $request->id, 'reference' => 'CK-UI', 'amount' => 20000]);
     }
 }

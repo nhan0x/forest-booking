@@ -4,6 +4,7 @@ namespace App\Modules\Payments\Infrastructure\Persistence;
 
 use App\Models\User;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
+use App\Modules\Content\Infrastructure\Persistence\Video;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -25,6 +26,11 @@ class Payment extends Model
     public function request(): BelongsTo
     {
         return $this->belongsTo(PaymentRequest::class, 'payment_request_id');
+    }
+
+    public function video(): BelongsTo
+    {
+        return $this->belongsTo(Video::class);
     }
 
     public function booking(): BelongsTo

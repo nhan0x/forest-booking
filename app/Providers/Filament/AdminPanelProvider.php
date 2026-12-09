@@ -2,6 +2,8 @@
 
 namespace App\Providers\Filament;
 
+use App\Modules\Booking\Application\SampleBrandWorkspace;
+use App\Modules\Booking\Presentation\Filament\Pages\SampleSheetSyncPage;
 use App\Modules\Booking\Presentation\Filament\Pages\SheetImportPage;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingReviewResource;
@@ -10,7 +12,6 @@ use App\Modules\Catalog\Presentation\Filament\Resources\ProductResource;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
 use App\Modules\Creators\Presentation\Filament\Resources\CreatorResource;
 use App\Modules\Identity\Presentation\Filament\Resources\UserResource;
-use App\Modules\Payments\Presentation\Filament\Resources\PaymentRequestResource;
 use App\Modules\Payments\Presentation\Filament\Resources\PaymentResource;
 use App\Modules\Reporting\Presentation\Filament\Pages\CostReportPage;
 use App\Modules\Reporting\Presentation\Filament\Pages\Overview;
@@ -49,11 +50,11 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode(false)
             ->sidebarWidth('235px')
             ->homeUrl(fn () => match (auth()->user()?->role) {
-                'staff' => Tasks::getUrl(),
-                'finance' => PaymentRequestResource::getUrl(),
+                'staff' => SampleBrandWorkspace::isOwner(auth()->user()) ? BookingResource::getUrl() : Tasks::getUrl(),
+                'finance' => VideoResource::getUrl(),
                 default => Overview::getUrl(),
             })
-            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=17">'))
+            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=18">'))
             ->renderHook('panels::head.end', fn () => new HtmlString('<script>try{if(matchMedia("(min-width:1024px)").matches){localStorage.setItem("filament:sidebar:open","false");localStorage.setItem("filament:sidebar:desktop_open","false")}}catch(e){}</script>'))
             ->renderHook('panels::auth.login.form.after', fn () => view('filament.demo-notice'))
             ->renderHook('panels::body.start', fn () => app()->environment('staging') ? new HtmlString('<div class="forest-staging-bar">BẢN THỬ NGHIỆM (STAGING) · Dữ liệu giả lập · Mọi thay đổi ở đây không ảnh hưởng web thật</div>') : '')
@@ -72,7 +73,6 @@ class AdminPanelProvider extends PanelProvider
                 BookingSourceRowResource::class,
                 BookingReviewResource::class,
                 VideoResource::class,
-                PaymentRequestResource::class,
                 PaymentResource::class,
                 CreatorResource::class,
                 ProductResource::class,
@@ -86,6 +86,7 @@ class AdminPanelProvider extends PanelProvider
                 Tasks::class,
                 CostReportPage::class,
                 SheetImportPage::class,
+                SampleSheetSyncPage::class,
             ])
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\Filament\Widgets')
             ->widgets([

@@ -71,6 +71,13 @@ class RebookTest extends TestCase
         $this->assertSame($this->ngan->id, $fromKoc['owner_id'], 'Staff always book under their own name');
     }
 
+    public function test_manager_book_again_defaults_to_the_manager_as_owner(): void
+    {
+        $manager = User::where('role', 'manager')->firstOrFail();
+        $this->assertSame($manager->id, app(RebookBooking::class)->prefill($manager, $this->last->id)['owner_id']);
+        $this->assertSame($manager->id, app(RebookBooking::class)->prefill($manager, null, $this->last->creator_id)['owner_id']);
+    }
+
     public function test_same_person_booking_the_same_koc_twice_in_a_month_must_confirm(): void
     {
         $this->actingAs($this->thao);

@@ -2,10 +2,12 @@
 
 namespace App\Modules\Content\Presentation\Filament\Resources;
 
+use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
+use App\Modules\Payments\Application\RecordPayment;
 use App\Shared\Concerns\ReportsActionErrors;
 use App\Shared\Forms\MoneyInput;
 use App\Shared\Money;
@@ -16,12 +18,15 @@ use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
 use Filament\Resources\Resource;
+use Filament\Schemas\Components\Utilities\Get;
+use Filament\Schemas\Components\Utilities\Set;
 use Filament\Schemas\Schema;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Facades\Gate;
 
 class VideoResource extends Resource
 {
@@ -41,42 +46,172 @@ class VideoResource extends Resource
 
     protected static string|\UnitEnum|null $navigationGroup = 'Hợp tác KOC';
 
+    public static function getNavigationBadge(): ?string
+    {
+        $user = auth()->user();
+        if (! $user || SampleBrandWorkspace::isOwner($user) || ! in_array($user->role, ['manager', 'finance'], true)) {
+            return null;
+        }
+
+        $count = Video::whereHas('booking', fn ($q) => $q->visibleTo($user))
+            ->awaitingPayment()
+            ->count();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
     public static function form(Schema $schema): Schema
     {
+        $isSampleOwner = SampleBrandWorkspace::isOwner(auth()->user());
+
         return $schema->components([
-            Select::make('booking_id')->label('Đợt hợp tác')->options(fn () => Booking::visibleTo(auth()->user())->with('creator')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))->searchable()->required()->disabledOn('edit')->dehydrated(),
+            Select::make('booking_id')->label('Đợt hợp tác')
+                ->options(fn () => Booking::visibleTo(auth()->user())->with('creator')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))
+                ->searchable()->required()->disabledOn('edit')->dehydrated()->live()
+                ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
+                    if ($isSampleOwner || ! $state || filled($get('payee'))) {
+                        return;
+                    }
+                    $booking = Booking::find($state);
+                    if ($booking) {
+                        $set('payee', SaveVideo::suggestedPayee($booking));
+                    }
+                }),
             TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)->helperText('Dán link đầy đủ hoặc link rút gọn vt.tiktok.com; hệ thống tự lấy ID để kiểm tra trùng.'),
-            Select::make('product_id')->label('Sản phẩm gắn link')->options(fn (?Video $record) => Product::options([$record?->product_id]))->required(),
-            DatePicker::make('published_at')->label('Ngày đăng thực tế')->default(today())->required()->helperText('Clip bù vẫn tính sản lượng theo ngày này.'),
-            Textarea::make('ads_code')->label('Mã ads')->required()->maxLength(2000),
+            Select::make('product_id')->label('Sản phẩm gắn link')->options(fn (?Video $record) => $isSampleOwner ? SampleBrandWorkspace::productOptions([$record?->product_id]) : Product::options([$record?->product_id]))->required(),
+            DatePicker::make('published_at')->label($isSampleOwner ? 'Ngày đăng (không bắt buộc)' : 'Ngày đăng thực tế')->default($isSampleOwner ? null : today())->required(! $isSampleOwner)->helperText($isSampleOwner ? 'Có thể để trống nếu lấy từ Sheet Tracking.' : 'Clip bù vẫn tính sản lượng theo ngày này.'),
+            Textarea::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->maxLength(2000)
+                ->live(onBlur: true)
+                ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
+                    if ($isSampleOwner || blank($state) || filled($get('payment_due_at'))) {
+                        return;
+                    }
+                    $set('payment_due_at', today()->addDays(Video::PAYMENT_DUE_DAYS)->toDateString());
+                })
+                ->helperText($isSampleOwner ? null : 'Khi có mã ads, video tự hiển thị sang kế toán để thanh toán.'),
             MoneyInput::make('clip_fee')->label('Phí clip (không bắt buộc)')->placeholder('Để trống')
+                ->visible(! $isSampleOwner)
                 ->helperText('Không nhập cũng không sao: web tự lấy giá trong Hợp tác. Chỉ nhập khi clip này có giá khác giá đã hẹn.'),
+            DatePicker::make('payment_due_at')->label('Hạn thanh toán')
+                ->visible(! $isSampleOwner)
+                ->helperText('Tự gợi ý +'.Video::PAYMENT_DUE_DAYS.' ngày khi nhập mã ads; bạn có thể chọn ngày bất kỳ để nhắc lịch thanh toán.'),
+            Textarea::make('payee')->label('Thông tin thanh toán KOC')->rows(2)->maxLength(2000)
+                ->visible(! $isSampleOwner)
+                ->helperText('Tên chủ TK, số tài khoản, ngân hàng. Tự điền nếu KOC hoặc đợt đã có thông tin trước đó.'),
         ])->columns(2);
     }
 
     public static function table(Table $table): Table
     {
+        $isSampleOwner = SampleBrandWorkspace::isOwner(auth()->user());
+        $isFinance = auth()->user()?->role === 'finance';
+
         return $table->columns([
             TextColumn::make('booking.creator.name')->label('KOC')->searchable(query: fn (Builder $query, string $search): Builder => $query->whereHas('booking', fn (Builder $booking) => $booking->matchingSearch($search)))->description(fn (Video $r) => '@'.$r->booking->creator->tiktok_id),
-            TextColumn::make('booking.code')->label('Đợt hợp tác')->searchable(),
-            TextColumn::make('booking.owner.name')->label('Phụ trách'),
+            TextColumn::make('sample_brand')->label('Brand')
+                ->visible($isSampleOwner)
+                ->state(fn (Video $r) => SampleBrandWorkspace::brandOf($r->booking))
+                ->badge()
+                ->color(fn (string $state) => $state === SampleBrandWorkspace::BRAND_YONEYA ? 'info' : 'success'),
+            TextColumn::make('booking.code')->label('Đợt hợp tác')->searchable()->visible(! $isSampleOwner),
+            TextColumn::make('booking.owner.name')->label('Phụ trách')->visible(! $isSampleOwner),
             TextColumn::make('product.name')->label('Sản phẩm')->badge()->color('info')->description(fn (Video $r) => $r->product?->brand)->placeholder('Chưa rõ'),
-            TextColumn::make('published_at')->label('Ngày đăng')->date('d/m/Y')->placeholder('Chưa rõ ngày')->sortable(),
+            TextColumn::make('published_at')->label('Ngày đăng')->date('d/m/Y')->placeholder('Chưa rõ ngày')->sortable()->visible(! $isSampleOwner),
             TextColumn::make('url')->label('Link video')->formatStateUsing(fn () => 'Mở video ↗')->url(fn (Video $r) => $r->url)->openUrlInNewTab()->color('primary'),
-            TextColumn::make('ads_code')->label('Mã ads')->limit(22)
-                ->copyable()->copyableState(fn (?string $state): ?string => $state)->copyMessage('Đã chép mã ads')->placeholder('Cần xin mã'),
-            TextColumn::make('clip_fee')->label('Phí clip')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('Phí cả đợt'),
+            TextColumn::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->limit(22)
+                ->copyable()->copyableState(fn (?string $state): ?string => $state)->copyMessage('Đã chép mã ads')->placeholder($isSampleOwner ? 'Thiếu mã Spark' : 'Cần xin mã'),
+            TextColumn::make('payable_amount')->label('Số tiền')
+                ->state(fn (Video $r) => $r->payable_amount)
+                ->formatStateUsing(fn ($state) => Money::format($state))
+                ->description(fn (Video $r) => $r->booking->fee_type === 'batch' ? 'Phí cả đợt' : null)
+                ->placeholder('Chưa rõ phí')
+                ->visible(! $isSampleOwner),
+            TextColumn::make('payee')->label('Thông tin thanh toán')->limit(40)->wrap()
+                ->copyable()->copyableState(fn (?string $state): ?string => $state)->copyMessage('Đã chép thông tin thanh toán')
+                ->placeholder('Chưa nhập')
+                ->visible(! $isSampleOwner),
+            TextColumn::make('payment_due_at')->label('Hạn thanh toán')->date('d/m/Y')->sortable()
+                ->placeholder('Chờ mã ads')
+                ->color(fn (Video $r): ?string => match (true) {
+                    $r->is_paid => 'success',
+                    $r->payment_state === 'overdue' => 'danger',
+                    $r->payment_state === 'pending' && $r->payment_due_at !== null && $r->payment_due_at->lte(today()->addDays(2)) => 'warning',
+                    default => null,
+                })
+                ->description(function (Video $r): ?string {
+                    if ($r->is_paid) {
+                        return 'Đã chuyển'.($r->payment?->paid_at ? ' '.$r->payment->paid_at->format('d/m/Y') : '');
+                    }
+                    if ($r->payment_due_at === null) {
+                        return null;
+                    }
+                    if ($r->payment_state === 'overdue') {
+                        return 'Quá hạn '.$r->payment_due_at->diffInDays(today()).' ngày';
+                    }
+
+                    return 'Còn '.today()->diffInDays($r->payment_due_at).' ngày';
+                })
+                ->visible(! $isSampleOwner),
+            TextColumn::make('payment_state')->label('Thanh toán')
+                ->state(fn (Video $r) => $r->payment_state)
+                ->formatStateUsing(fn (string $state) => match ($state) {
+                    'paid' => 'Đã chuyển',
+                    'overdue' => 'Quá hạn chuyển',
+                    'pending' => 'Chờ chuyển khoản',
+                    'missing_ads' => 'Thiếu mã ads',
+                    'no_fee' => 'Không phí',
+                    default => 'Chưa rõ phí',
+                })
+                ->badge()
+                ->color(fn (string $state) => match ($state) {
+                    'paid' => 'success',
+                    'overdue' => 'danger',
+                    'pending' => 'warning',
+                    default => 'gray',
+                })
+                ->description(fn (Video $r) => $r->payment?->reference ? 'GD: '.$r->payment->reference : null)
+                ->visible(! $isSampleOwner),
         ])->filters([
-            SelectFilter::make('product_id')->label('Sản phẩm')->options(fn () => Product::options()),
-            Filter::make('period')->label('Ngày đăng')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '<=', $v))),
-            Filter::make('missing_date')->label('Thiếu ngày đăng')->query(fn (Builder $query) => $query->whereNull('published_at')),
-            Filter::make('missing_ads')->label('Thiếu mã ads')->query(fn (Builder $query) => $query->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', ''))),
-        ])->recordActions([EditAction::make()->label('Sửa')->using(fn (Video $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data, $record)))])->defaultSort('published_at', 'desc')->poll('15s')->striped();
+            SelectFilter::make('payment_status')->label('Trạng thái thanh toán')
+                ->options([
+                    'unpaid' => 'Chờ chuyển khoản',
+                    'overdue' => 'Quá hạn thanh toán',
+                    'paid' => 'Đã chuyển',
+                ])
+                ->default($isFinance ? 'unpaid' : null)
+                ->query(fn (Builder $query, array $data) => match ($data['value'] ?? null) {
+                    'unpaid' => $query->awaitingPayment(),
+                    'overdue' => $query->paymentOverdue(),
+                    'paid' => $query->paid(),
+                    default => $query,
+                })
+                ->visible(! $isSampleOwner),
+            SelectFilter::make('product_id')->label('Sản phẩm')->options(fn () => $isSampleOwner ? SampleBrandWorkspace::productOptions() : Product::options()),
+            Filter::make('period')->label('Ngày đăng')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '<=', $v)))->visible(! $isSampleOwner),
+            Filter::make('missing_date')->label('Thiếu ngày đăng')->query(fn (Builder $query) => $query->whereNull('published_at'))->visible(! $isSampleOwner && ! $isFinance),
+            Filter::make('missing_ads')->label($isSampleOwner ? 'Thiếu mã Spark Ads' : 'Thiếu mã ads')->query(fn (Builder $query) => $query->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', '')))->visible(! $isFinance),
+        ])->recordActions([
+            Action::make('markPaid')->label('Đã chuyển')->icon('heroicon-o-banknotes')->color('primary')
+                ->visible(fn (Video $r) => ! $isSampleOwner && Gate::allows('pay', $r))
+                ->modalHeading(fn (Video $r) => 'Xác nhận đã chuyển khoản · '.$r->booking->code)
+                ->modalDescription(fn (Video $r) => '@'.$r->booking->creator->tiktok_id.' · '.Money::format($r->payable_amount).' → '.($r->payee ?: 'chưa có thông tin thanh toán'))
+                ->schema([
+                    MoneyInput::make('amount')->label('Số tiền chuyển')->default(fn (Video $r) => $r->payable_amount)->minValue(1)->required(),
+                    DatePicker::make('paid_at')->label('Ngày chuyển')->default(today())->maxDate(today())->required(),
+                    TextInput::make('reference')->label('Mã giao dịch')->required()->maxLength(255),
+                    Textarea::make('notes')->label('Ghi chú')->rows(2)->maxLength(2000),
+                ])
+                ->action(fn (Video $r, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RecordPayment::class)->handle(['video_id' => $r->id, ...$data]))),
+            EditAction::make()->label('Sửa')->using(fn (Video $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data, $record))),
+        ])->defaultSort($isFinance ? 'payment_due_at' : ($isSampleOwner ? 'id' : 'published_at'), $isFinance ? 'asc' : 'desc')->poll('60s')->striped();
     }
 
     public static function getEloquentQuery(): Builder
     {
-        return parent::getEloquentQuery()->whereHas('booking', fn ($q) => $q->visibleTo(auth()->user()))->with(['booking.creator', 'booking.owner', 'product']);
+        return parent::getEloquentQuery()
+            ->whereHas('booking', fn ($q) => $q->visibleTo(auth()->user()))
+            ->when(auth()->user()?->role === 'finance', fn (Builder $q) => $q->withAdsCode())
+            ->with(['booking.creator', 'booking.owner', 'booking.videos', 'booking.payments', 'product', 'payment']);
     }
 
     public static function getPages(): array

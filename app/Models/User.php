@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Filament\Models\Contracts\FilamentUser;
 use Filament\Panel;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -12,6 +13,9 @@ use Illuminate\Notifications\Notifiable;
 class User extends Authenticatable implements FilamentUser
 {
     use HasFactory,Notifiable;
+
+    /** @var list<string> */
+    public const BOOKING_OWNER_ROLES = ['staff', 'manager'];
 
     protected $guarded = [];
 
@@ -35,6 +39,14 @@ class User extends Authenticatable implements FilamentUser
 
             return $zalo !== '' ? $name.' (Zalo: '.$zalo.')' : $name;
         });
+    }
+
+    /**
+     * People who can be in charge of a booking: staff, and managers who book KOC themselves.
+     */
+    public function scopeBookingOwners(Builder $query): Builder
+    {
+        return $query->whereIn('role', self::BOOKING_OWNER_ROLES)->orderBy('name');
     }
 
     public function canAccessPanel(Panel $panel): bool

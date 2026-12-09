@@ -35,10 +35,10 @@ final class CostReport
 
         $lines = in_array($groupBy, ['product', 'brand'], true) ? $this->productLines($bookings, $metrics, $groupBy) : $bookings->map(fn (Booking $b) => [
             'key' => match ($groupBy) {
-                'owner' => $b->owner->name, 'month' => $b->cooperation_month->format('Y-m'), default => '@'.$b->creator->tiktok_id
+                'owner' => $b->owner?->name ?? 'Chưa rõ', 'month' => $b->cooperation_month->format('Y-m'), default => '@'.($b->creator?->tiktok_id ?? 'unknown')
             },
             'label' => match ($groupBy) {
-                'owner' => $b->owner->name, 'month' => $b->cooperation_month->format('m/Y'), default => '@'.$b->creator->tiktok_id.' · '.$b->creator->name
+                'owner' => $b->owner?->name ?? 'Chưa rõ', 'month' => $b->cooperation_month->format('m/Y'), default => '@'.($b->creator?->tiktok_id ?? 'unknown').' · '.($b->creator?->name ?? 'Chưa rõ')
             },
             'booking' => $b->id, 'clips' => $b->videos->count(), 'cost' => $b->due, 'paid' => $b->paid, 'balance' => $b->balance,
             'gmv' => (int) $b->videos->sum(fn (Video $v) => $metrics[$v->id]->gmv ?? 0),

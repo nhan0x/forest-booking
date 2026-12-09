@@ -40,31 +40,48 @@ final class RebookBooking
      */
     public function prefill(User $viewer, mixed $fromBookingId = null, mixed $creatorId = null): ?array
     {
+        $isSampleOwner = SampleBrandWorkspace::isOwner($viewer);
         $source = null;
         if (filled($fromBookingId)) {
             $source = Booking::visibleTo($viewer)->find((int) $fromBookingId);
         } elseif (filled($creatorId) && Creator::whereKey((int) $creatorId)->exists()) {
             $source = Booking::where('creator_id', (int) $creatorId)->orderByDesc('cooperation_month')->orderByDesc('id')->first();
             if (! $source) {
-                return ['creator_id' => (int) $creatorId, 'cooperation_month' => today()->format('Y-m'), 'sample_status' => 'pending', 'sent_at' => today()->toDateString()];
+                return [
+                    'creator_id' => (int) $creatorId,
+                    'owner_id' => $viewer->id,
+                    'cooperation_month' => today()->format('Y-m'),
+                    'sample_status' => $isSampleOwner ? 'sent' : 'pending',
+                    'sent_at' => today()->toDateString(),
+                ];
             }
         }
         if (! $source) {
             return null;
         }
 
-        return [
+        $prefill = [
             'creator_id' => $source->creator_id,
-            'owner_id' => $viewer->role === 'staff' ? $viewer->id : $source->owner_id,
+            'owner_id' => $viewer->id,
             'cooperation_month' => today()->format('Y-m'),
-            'fee' => $source->fee,
-            'fee_type' => in_array($source->fee_type, ['batch', 'clip'], true) ? $source->fee_type : null,
-            'promised_clips' => $source->promised_clips,
+            'fee' => $isSampleOwner ? 0 : $source->fee,
+            'fee_type' => $isSampleOwner ? 'batch' : (in_array($source->fee_type, ['batch', 'clip'], true) ? $source->fee_type : null),
+            'promised_clips' => $isSampleOwner ? 1 : $source->promised_clips,
             'sample_products' => $source->sample_products ?? [],
-            'sample_status' => 'pending',
+            'sample_status' => $isSampleOwner ? 'sent' : 'pending',
             'sent_at' => today()->toDateString(),
             'notes' => 'Book lại từ đợt '.$source->code.' (tháng '.$source->cooperation_month->format('m/Y').').',
         ];
+
+        if ($isSampleOwner) {
+            $prefill['sample_followers'] = $source->sample_followers;
+            $prefill['sample_revenue_30d'] = $source->sample_revenue_30d;
+            $prefill['sample_product_code'] = $source->sample_product_code;
+            $prefill['sample_requested_item'] = $source->sample_requested_item;
+            $prefill['sample_live_count'] = 0;
+        }
+
+        return $prefill;
     }
 
     private static function terms(Booking $booking): string

@@ -95,7 +95,7 @@ class BookingReviewResource extends Resource
                 ->state(fn (Booking $r) => 'Phí: '.($r->sourceRows->pluck('source_fee')->first(fn ($fee) => filled($fee)) ?: 'trống'))
                 ->description(fn (Booking $r) => $r->sourceRows->count().' dòng · '.$r->sourceRows->filter(fn (BookingSourceRow $row) => filled($row->source_url))->count().' link'.(filled($r->source_payment) ? ' · TT: '.$r->source_payment : '')),
         ])->filters([
-            SelectFilter::make('owner_id')->label('Nhân viên')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))->visible(fn () => auth()->user()->role !== 'staff'),
+            SelectFilter::make('owner_id')->label('Nhân viên')->options(fn () => User::bookingOwners()->pluck('name', 'id'))->visible(fn () => auth()->user()->role !== 'staff'),
             SelectFilter::make('cooperation_month')->label('Tháng hợp tác')->options(fn () => Booking::select('cooperation_month')->distinct()->orderByDesc('cooperation_month')->pluck('cooperation_month', 'cooperation_month')->map(fn ($s) => Carbon::parse($s)->format('m/Y'))),
             SelectFilter::make('category')->label('Loại việc')->options(SheetReview::CATEGORIES)
                 ->query(fn (Builder $query, array $data) => filled($data['value'] ?? null) ? app(SheetReview::class)->whereCategory($query, $data['value']) : $query),

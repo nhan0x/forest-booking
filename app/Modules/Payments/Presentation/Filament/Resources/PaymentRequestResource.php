@@ -93,7 +93,7 @@ class PaymentRequestResource extends Resource
             SelectFilter::make('status')->label('Trạng thái')->options(PaymentRequest::STATUSES)->default(match (auth()->user()->role) {
                 'manager' => 'pending', 'finance' => 'approved', default => null
             }),
-            SelectFilter::make('owner')->label('Nhân viên')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))
+            SelectFilter::make('owner')->label('Nhân viên')->options(fn () => User::bookingOwners()->pluck('name', 'id'))
                 ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $v) => $q->whereHas('booking', fn ($b) => $b->where('owner_id', $v))))
                 ->visible(fn () => auth()->user()->role !== 'staff'),
         ])->recordActions([
@@ -130,7 +130,7 @@ class PaymentRequestResource extends Resource
                     }
                     Notification::make()->title('Đã duyệt '.$approved.' khoản')->body($skipped ? implode("\n", $skipped) : null)->{$skipped ? 'warning' : 'success'}()->send();
                 })->deselectRecordsAfterCompletion(),
-        ])->defaultSort('id', 'desc')->striped()->poll('30s');
+        ])->defaultSort('id', 'desc')->striped()->poll('60s');
     }
 
     public static function getEloquentQuery(): Builder

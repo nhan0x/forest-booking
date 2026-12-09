@@ -44,6 +44,18 @@ class KocDirectoryTest extends TestCase
         $this->assertSame('C317P tổ 15 kp bình đức, tp hcm 0364615917', $nhung->fresh()->contact, 'Stored text is untouched');
     }
 
+    public function test_searching_a_tiktok_id_with_digits_does_not_match_phones_or_addresses_by_those_digits(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs(User::factory()->create(['role' => 'manager']));
+        $koc = Creator::create(['name' => 'Thanh Tuyền', 'tiktok_id' => 'ulatrou55', 'contact' => '0912345678 - 1 Lê Lợi']);
+        $other = Creator::create(['name' => 'Liên', 'tiktok_id' => 'min.riviu23', 'contact' => '0384136857 630 Quốc Lộ 55, Lagi']);
+
+        Livewire::test(ManageCreators::class)
+            ->searchTable('ulatrou55')->assertCanSeeTableRecords([$koc])->assertCanNotSeeTableRecords([$other])
+            ->searchTable('@ulatrou55')->assertCanSeeTableRecords([$koc])->assertCanNotSeeTableRecords([$other]);
+    }
+
     public function test_profile_shows_phone_and_address(): void
     {
         Filament::setCurrentPanel(Filament::getPanel('admin'));
@@ -72,6 +84,17 @@ class KocDirectoryTest extends TestCase
             ->callTableAction('edit', $koc, ['owner_id' => $other->id])->assertHasNoTableActionErrors();
         $this->assertSame($other->id, $koc->fresh()->owner_id);
         $this->assertTrue($other->can('update', $koc->fresh()), 'The owner can edit their KOC');
+    }
+
+    public function test_a_koc_added_by_a_manager_is_owned_by_that_manager(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $manager = User::factory()->create(['role' => 'manager']);
+        $this->actingAs($manager);
+
+        Livewire::test(ManageCreators::class)->callAction('create', ['name' => 'KOC của quản lý', 'tiktok_id' => 'koc.quanly'])->assertHasNoActionErrors();
+
+        $this->assertSame($manager->id, Creator::where('tiktok_id', 'koc.quanly')->value('owner_id'));
     }
 
     public function test_owner_is_shown_with_real_name_and_zalo_name(): void

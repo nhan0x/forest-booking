@@ -40,20 +40,10 @@ class Overview extends Page
     {
         $this->month = $this->month ?: today()->format('Y-m');
         $this->day = $this->day ?: today()->toDateString();
-        $this->variant = in_array($this->variant, ['a', 'b'], true) && static::canCompareLayouts() ? $this->variant : (static::canCompareLayouts() ? 'b' : 'a');
     }
 
     #[Url(as: 'nhan-vien')]
     public string $owner = '';
-
-    /** Layout of the month block while two designs are compared on staging: "a" = cards, "b" = one comparison table. */
-    #[Url(as: 'kieu')]
-    public string $variant = '';
-
-    public static function canCompareLayouts(): bool
-    {
-        return ! app()->environment('production');
-    }
 
     public function getTitle(): string
     {
@@ -102,7 +92,7 @@ class Overview extends Page
 
         return [
             'd' => app(AdminDashboard::class)->build(auth()->user(), $this->month, $owner, $this->day),
-            'employees' => User::where('role', 'staff')->orderBy('name')->get(),
+            'employees' => User::bookingOwners()->get(),
             'focused' => $owner ? User::find($owner) : null,
         ];
     }

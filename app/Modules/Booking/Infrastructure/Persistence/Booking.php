@@ -25,7 +25,7 @@ class Booking extends Model
 
     protected function casts(): array
     {
-        return ['cooperation_month' => 'date', 'sent_at' => 'date', 'air_deadline' => 'date', 'sample_products' => 'array', 'fee' => 'integer', 'awaiting_demo' => 'boolean', 'stage' => BookingStage::class];
+        return ['cooperation_month' => 'date', 'sent_at' => 'date', 'air_deadline' => 'date', 'sample_products' => 'array', 'fee' => 'integer', 'awaiting_demo' => 'boolean', 'stage' => BookingStage::class, 'sample_live_count' => 'integer'];
     }
 
     /**
@@ -90,6 +90,8 @@ class Booking extends Model
         $handle = mb_strtolower(ltrim($term, '@'));
 
         return $q->where(fn (Builder $q) => $q->where('bookings.code', 'like', '%'.$term.'%')
+            ->orWhere('bookings.sample_product_code', 'like', '%'.$term.'%')
+            ->orWhere('bookings.sample_requested_item', 'like', '%'.$term.'%')
             ->orWhereHas('creator', fn (Builder $c) => $c->where('name', 'like', '%'.$term.'%')->orWhere('tiktok_id', 'like', '%'.$handle.'%')));
     }
 
@@ -123,22 +125,6 @@ class Booking extends Model
     public function getBalanceAttribute(): ?int
     {
         return $this->due === null ? null : max(0, $this->due - $this->paid);
-    }
-
-    /**
-     * Money still to come if the KOC posts every promised clip: per-clip bookings only (a batch fee is already owed in full).
-     * Null when the fee or the commitment is unknown.
-     */
-    public function getUpcomingAttribute(): ?int
-    {
-        if ($this->fee_type !== 'clip') {
-            return $this->fee === null ? null : 0;
-        }
-        if ($this->fee === null || $this->promised_clips === null) {
-            return null;
-        }
-
-        return max(0, $this->promised_clips - $this->videos->count()) * $this->fee;
     }
 
     public function getPaymentStatusAttribute(): string

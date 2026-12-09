@@ -19,29 +19,28 @@ final class BookingOverview
     public function day(User $user, string $date, ?int $owner = null): array
     {
         $day = CarbonImmutable::parse($date)->startOfDay();
-        $staff = User::where('role', 'staff')->where('is_active', true)->when($owner, fn ($q) => $q->whereKey($owner))->orderBy('name')->get();
+        $staff = User::bookingOwners()->where('is_active', true)->when($owner, fn ($q) => $q->whereKey($owner))->orderBy('name')->get();
         $bookings = Booking::visibleTo($user)->whereIn('owner_id', $staff->pluck('id'))->where('status', 'active')->with(['videos', 'payments'])->get();
         $videos = Video::whereDate('published_at', $day)->whereHas('booking', fn ($q) => $q->whereIn('owner_id', $staff->pluck('id')))->with('booking')->get();
         $rows = $staff->map(function (User $person) use ($bookings, $videos, $day) {
             $mine = $bookings->where('owner_id', $person->id);
-            $posted = $videos->filter(fn (Video $v) => $v->booking->owner_id === $person->id);
+            $posted = $videos->filter(fn (Video $v) => $v->booking?->owner_id === $person->id);
 
             return [
                 'id' => $person->id,
                 'name' => $person->name,
-                'booked' => $mine->filter(fn (Booking $b) => $b->created_at->isSameDay($day))->pluck('creator_id')->unique()->count(),
+                'booked' => $mine->filter(fn (Booking $b) => $b->created_at?->isSameDay($day) ?? false)->pluck('creator_id')->unique()->count(),
                 'posted' => $posted->pluck('booking.creator_id')->unique()->count(),
                 'clips' => $posted->count(),
                 'owed' => (int) $mine->sum(fn (Booking $b) => $b->balance ?? 0),
                 'unknown_fee' => $mine->filter(fn (Booking $b) => $b->due === null)->count(),
-                'upcoming' => (int) $mine->sum(fn (Booking $b) => $b->upcoming ?? 0),
             ];
         })->values();
 
         return [
             'date' => $day->toDateString(),
             'rows' => $rows,
-            'total' => collect(['booked', 'posted', 'clips', 'owed', 'unknown_fee', 'upcoming'])->mapWithKeys(fn (string $k) => [$k => (int) $rows->sum($k)])->all(),
+            'total' => collect(['booked', 'posted', 'clips', 'owed', 'unknown_fee'])->mapWithKeys(fn (string $k) => [$k => (int) $rows->sum($k)])->all(),
         ];
     }
 
@@ -50,14 +49,14 @@ final class BookingOverview
         $start = CarbonImmutable::createFromFormat('!Y-m', $month)->startOfMonth();
         $end = $start->endOfMonth();
         $base = Booking::visibleTo($user)->when($owner, fn ($q) => $q->where('owner_id', $owner));
-        $cohort = (clone $base)->whereBetween('cooperation_month', [$start, $end])->with(['creator', 'owner', 'videos', 'payments'])->get();
-        $videos = Video::whereIn('booking_id', (clone $base)->select('id'))->whereBetween('published_at', [$start, $end])->with(['booking.creator', 'booking.owner'])->get();
+        $cohort = (clone $base)->whereBetween('cooperation_month', [$start->toDateString(), $end->toDateString()])->with(['creator', 'owner', 'videos', 'payments'])->get();
+        $videos = Video::whereIn('booking_id', (clone $base)->select('id'))->whereBetween('published_at', [$start->toDateString(), $end->toDateString()])->with(['booking.creator', 'booking.owner'])->get();
         $daily = $videos->groupBy(fn ($v) => $v->published_at->format('j'))->map->count();
         $lastDay = $start->isSameMonth(today()) ? today()->day : $start->daysInMonth;
         $peakDay = $daily->sortDesc()->keys()->first();
         $rhythm = ['peakDay' => $peakDay, 'peak' => $peakDay ? $daily[$peakDay] : 0, 'average' => $lastDay ? round($videos->count() / $lastDay, 1) : 0,
             'emptyDays' => collect(range(1, $lastDay))->reject(fn (int $d) => $daily->has($d))->count(), 'daysCounted' => $lastDay];
-        $members = User::where('role', 'staff')->when($user->role === 'staff', fn ($q) => $q->whereKey($user->id))->when($owner, fn ($q) => $q->whereKey($owner))->get()->map(function ($person) use ($cohort, $videos) {
+        $members = User::bookingOwners()->when($user->role === 'staff', fn ($q) => $q->whereKey($user->id))->when($owner, fn ($q) => $q->whereKey($owner))->get()->map(function ($person) use ($cohort, $videos) {
             $b = $cohort->where('owner_id', $person->id);
             $v = $videos->filter(fn ($v) => $v->booking->owner_id === $person->id);
 

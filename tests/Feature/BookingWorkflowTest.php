@@ -69,7 +69,7 @@ class BookingWorkflowTest extends TestCase
     public function test_video_url_variants_cannot_be_registered_twice(): void
     {
         $booking = Booking::where('code', 'FH-2611-0001')->firstOrFail();
-        $data = ['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@demo/video/7999999999999999999?lang=vi', 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13', 'ads_code' => 'ADS-1'];
+        $data = ['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@demo/video/7999999999999999999?lang=vi', 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13'];
         app(SaveVideo::class)->handle($data);
         $data['url'] = 'https://www.tiktok.com/@demo/video/7999999999999999999?lang=en';
         try {
@@ -112,6 +112,6 @@ class BookingWorkflowTest extends TestCase
         $booking = Booking::where('code', 'FH-2611-0001')->firstOrFail();
         $booking->update(['status' => 'cancelled']);
         $this->expectException(ValidationException::class);
-        app(SaveVideo::class)->handle(['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@demo/video/7999999999999999998', 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-11-13', 'ads_code' => 'ADS-1']);
+        app(SaveVideo::class)->handle(['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@demo/video/7999999999999999998', 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-11-13']);
     }
 }

@@ -59,6 +59,6 @@ class Tasks extends Page
     {
         $this->validate(['owner' => ['nullable', 'integer']]);
 
-        return ['tasks' => app(TaskList::class)->for(auth()->user(), $this->owner ? (int) $this->owner : null), 'employees' => User::where('role', 'staff')->get()];
+        return ['tasks' => app(TaskList::class)->for(auth()->user(), $this->owner ? (int) $this->owner : null), 'employees' => User::bookingOwners()->get()];
     }
 }

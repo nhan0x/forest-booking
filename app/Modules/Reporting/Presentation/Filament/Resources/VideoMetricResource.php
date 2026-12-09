@@ -52,7 +52,7 @@ class VideoMetricResource extends Resource
             SelectFilter::make('metric_import_id')->label('Kỳ dữ liệu')->options(fn () => MetricImport::orderByDesc('period_start')->get()->mapWithKeys(fn (MetricImport $i) => [$i->id => $i->label])),
             TernaryFilter::make('matched')->label('Khớp booking')->trueLabel('Đã khớp')->falseLabel('Ra đơn nhưng chưa có trong booking')
                 ->queries(true: fn (Builder $query) => $query->whereNotNull('video_id'), false: fn (Builder $query) => $query->whereNull('video_id')),
-            SelectFilter::make('owner')->label('Nhân viên')->options(fn () => User::where('role', 'staff')->pluck('name', 'id'))
+            SelectFilter::make('owner')->label('Nhân viên')->options(fn () => User::bookingOwners()->pluck('name', 'id'))
                 ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $v) => $q->whereHas('video.booking', fn ($b) => $b->where('owner_id', $v))))
                 ->visible(fn () => auth()->user()->role !== 'staff'),
         ])->defaultSort('gmv', 'desc')->striped()->emptyStateHeading('Chưa có dữ liệu GMV')->emptyStateDescription('Bấm "Tải file GMV" và chọn file xuất từ Seller Center.');

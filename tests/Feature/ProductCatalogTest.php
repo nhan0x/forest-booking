@@ -55,7 +55,7 @@ class ProductCatalogTest extends TestCase
         $this->flushSession();
         $this->actingAs($staff);
         $booking = Booking::where('owner_id', $staff->id)->where('status', 'active')->firstOrFail();
-        $video = app(SaveVideo::class)->handle(['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@a/video/7822222222222222222', 'product_id' => $serum->id, 'published_at' => today()->toDateString(), 'ads_code' => 'ADS-1']);
+        $video = app(SaveVideo::class)->handle(['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@a/video/7822222222222222222', 'product_id' => $serum->id, 'published_at' => today()->toDateString()]);
         $this->assertSame('Forest Hair · Serum dưỡng ngọn', $video->product->label);
 
         $serum->update(['is_active' => false]);

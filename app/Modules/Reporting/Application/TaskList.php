@@ -47,6 +47,43 @@ final class TaskList
             $this->group('unknown_fee', 'Chưa rõ phí', 'Đợt từ tháng trước đến nay chưa có phí', 'gray', '?', $bookings()->whereNull('fee')->whereDate('cooperation_month', '>=', today()->subMonth()->startOfMonth())->orderByDesc('cooperation_month'),
                 fn (Booking $b) => 'Tháng '.$b->cooperation_month->format('m/Y')),
         ];
+        $paymentOverdue = Video::whereHas('booking', fn ($q) => $q->visibleTo($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner)))
+            ->paymentOverdue()
+            ->with(['booking.creator', 'booking.owner', 'booking.videos', 'booking.payments', 'payment'])
+            ->orderBy('payment_due_at');
+        $groups[] = [
+            'key' => 'payment_overdue',
+            'title' => 'Quá hạn thanh toán',
+            'hint' => 'Video đã qua hạn thanh toán chưa chuyển khoản',
+            'tone' => 'red',
+            'icon' => '₫',
+            'total' => (clone $paymentOverdue)->count(),
+            'items' => $paymentOverdue->limit(self::SHOWN_PER_GROUP)->get()->map(fn (Video $v) => [
+                'code' => $v->booking->code,
+                'koc' => '@'.$v->booking->creator->tiktok_id,
+                'owner' => $v->booking->owner->name,
+                'detail' => 'Hạn '.$v->payment_due_at->format('d/m').' · trễ '.$v->payment_due_at->diffInDays(today()).' ngày · '.number_format((int) $v->payable_amount, 0, ',', '.').'đ',
+            ]),
+        ];
+        $paymentDueSoon = Video::whereHas('booking', fn ($q) => $q->visibleTo($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner)))
+            ->awaitingPayment()
+            ->whereBetween('payment_due_at', [today()->toDateString(), today()->addDays(self::DUE_SOON_DAYS)->toDateString()])
+            ->with(['booking.creator', 'booking.owner', 'booking.videos', 'booking.payments', 'payment'])
+            ->orderBy('payment_due_at');
+        $groups[] = [
+            'key' => 'payment_due_soon',
+            'title' => 'Sắp đến hạn thanh toán',
+            'hint' => 'Hạn thanh toán trong '.self::DUE_SOON_DAYS.' ngày tới',
+            'tone' => 'amber',
+            'icon' => '◷',
+            'total' => (clone $paymentDueSoon)->count(),
+            'items' => $paymentDueSoon->limit(self::SHOWN_PER_GROUP)->get()->map(fn (Video $v) => [
+                'code' => $v->booking->code,
+                'koc' => '@'.$v->booking->creator->tiktok_id,
+                'owner' => $v->booking->owner->name,
+                'detail' => 'Hạn '.$v->payment_due_at->format('d/m').' · '.number_format((int) $v->payable_amount, 0, ',', '.').'đ',
+            ]),
+        ];
         $ads = Video::whereHas('booking', fn ($q) => $q->visibleTo($viewer)->when($owner, fn ($q) => $q->where('owner_id', $owner)))
             ->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', ''))->whereDate('published_at', '>=', today()->subDays(self::RECENT_DAYS))
             ->with(['booking.creator', 'booking.owner', 'product'])->orderByDesc('published_at');
