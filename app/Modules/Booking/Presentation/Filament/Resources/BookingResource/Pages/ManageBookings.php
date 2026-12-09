@@ -79,6 +79,7 @@ class ManageBookings extends ManageRecords
         }
 
         $actions[] = CreateAction::make()
+            ->slideOver()
             ->label(fn () => SampleBrandWorkspace::isOwner(auth()->user()) ? 'Thêm hàng mẫu' : 'Thêm hợp tác')
             ->modalHeading(function (array $arguments): string {
                 if (filled($arguments['from'] ?? $arguments['creator'] ?? null)) {

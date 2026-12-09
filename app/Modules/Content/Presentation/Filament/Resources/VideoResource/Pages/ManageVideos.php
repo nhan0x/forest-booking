@@ -65,7 +65,7 @@ class ManageVideos extends ManageRecords
                             $v->ads_code,
                         ])
                 )),
-            Action::make('bulkAdd')->label('Dán nhiều link')->icon('heroicon-o-clipboard-document-list')->color('gray')
+            Action::make('bulkAdd')->label('Dán nhiều link')->icon('heroicon-o-clipboard-document-list')->color('gray')->slideOver()
                 ->visible(fn () => Gate::allows('create', Video::class))
                 ->modalHeading('Thêm nhiều video')
                 ->modalDescription('Mỗi link một dòng. Link trùng sẽ tự bỏ qua.')
@@ -99,7 +99,7 @@ class ManageVideos extends ManageRecords
                         ->persistent((bool) $result['failed'])
                         ->send();
                 }),
-            CreateAction::make()->label('Thêm video')->modalHeading('Thêm video')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data))),
+            CreateAction::make()->label('Thêm video')->modalHeading('Thêm video')->slideOver()->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data))),
         ];
     }
 }

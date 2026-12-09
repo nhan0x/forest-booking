@@ -14,6 +14,6 @@ class ManageUsers extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Thêm tài khoản')->modalHeading('Thêm tài khoản')];
+        return [CreateAction::make()->label('Thêm tài khoản')->modalHeading('Thêm tài khoản')->slideOver()];
     }
 }

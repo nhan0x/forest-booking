@@ -53,7 +53,7 @@ class UserResource extends Resource
             TextColumn::make('email')->label('Email')->searchable(),
             TextColumn::make('role')->label('Quyền')->formatStateUsing(fn (string $state): string => ['manager' => 'Quản lý', 'staff' => 'Nhân viên', 'finance' => 'Kế toán'][$state] ?? $state)->badge(),
             IconColumn::make('is_active')->label('Hoạt động')->boolean(),
-        ])->recordActions([EditAction::make()->label('Sửa')->iconButton()->tooltip('Sửa')])->defaultSort('id', 'desc');
+        ])->recordActions([EditAction::make()->label('Sửa')->iconButton()->tooltip('Sửa')->slideOver()])->defaultSort('id', 'desc');
     }
 
     public static function getPages(): array

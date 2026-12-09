@@ -184,7 +184,7 @@ class VideoResource extends Resource
             Filter::make('missing_ads')->label($isSampleOwner ? 'Thiếu Spark Ads' : 'Thiếu mã ads')->query(fn (Builder $query) => $query->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', '')))->visible(! $isFinance),
         ])->filtersTriggerAction(fn (Action $action) => $action->button()->label('Lọc'))
             ->recordActions([
-                Action::make('markPaid')->label('Đã chuyển')->icon('heroicon-m-check')->color('primary')->button()->size('xs')
+                Action::make('markPaid')->label('Đã chuyển')->icon('heroicon-m-check')->color('primary')->button()->size('xs')->slideOver()
                     ->visible(fn (Video $r) => ! $isSampleOwner && Gate::allows('pay', $r))
                     ->modalHeading(fn (Video $r) => 'Đã chuyển · '.$r->booking->code)
                     ->modalDescription(fn (Video $r) => '@'.$r->booking->creator->tiktok_id.' · '.Money::format($r->payable_amount).($r->payee ? ' · '.$r->payee : ''))
@@ -195,7 +195,7 @@ class VideoResource extends Resource
                         Textarea::make('notes')->label('Ghi chú')->rows(2)->maxLength(2000),
                     ])
                     ->action(fn (Video $r, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RecordPayment::class)->handle(['video_id' => $r->id, ...$data]))),
-                EditAction::make()->label('Sửa')->iconButton()->tooltip('Sửa')->using(fn (Video $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data, $record))),
+                EditAction::make()->label('Sửa')->iconButton()->tooltip('Sửa')->slideOver()->using(fn (Video $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data, $record))),
             ])->defaultSort($isFinance ? 'payment_due_at' : ($isSampleOwner ? 'id' : 'published_at'), $isFinance ? 'asc' : 'desc')->poll('60s');
     }
 

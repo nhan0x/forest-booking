@@ -287,7 +287,7 @@ class BookingResource extends Resource
             SelectFilter::make('stage')->label('Bước')->options(BookingStage::options())->multiple()->visible(fn () => ! static::isSampleOwner()),
         ])->filtersTriggerAction(fn (Action $action) => $action->button()->label('Lọc'))
             ->recordActions([
-                Action::make('addVideos')->label('+ Video')->icon('heroicon-m-plus')->button()->size('xs')->color('gray')
+                Action::make('addVideos')->label('+ Video')->icon('heroicon-m-plus')->button()->size('xs')->color('gray')->slideOver()
                     ->visible(fn (Booking $r) => $r->status === 'active' && Gate::allows('update', $r))
                     ->modalHeading(fn (Booking $r) => 'Thêm video · @'.$r->creator->tiktok_id)
                     ->modalDescription('Mỗi link một dòng.')
@@ -309,7 +309,7 @@ class BookingResource extends Resource
                             ->{$result['failed'] ? 'warning' : 'success'}()->persistent((bool) $result['failed'])->send();
                     }),
                 ActionGroup::make([
-                    ViewAction::make()->label('Chi tiết')->schema(fn () => static::isSampleOwner() ? [
+                    ViewAction::make()->label('Chi tiết')->slideOver()->schema(fn () => static::isSampleOwner() ? [
                         Section::make('Thông tin hàng mẫu')->schema([
                             TextEntry::make('sample_brand')->label('Brand')->state(fn (Booking $r) => SampleBrandWorkspace::brandOf($r))->badge()->color(fn (string $state) => $state === SampleBrandWorkspace::BRAND_YONEYA ? 'info' : 'success'),
                             TextEntry::make('creator.tiktok_id')->label('TikTok')->formatStateUsing(fn ($state) => '@'.$state)->url(fn (Booking $r) => 'https://www.tiktok.com/@'.$r->creator->tiktok_id)->openUrlInNewTab()->color('primary'),
@@ -338,7 +338,7 @@ class BookingResource extends Resource
                     Action::make('rebook')->label('Book lại')->icon('heroicon-o-arrow-path')
                         ->visible(fn () => Gate::allows('create', Booking::class))
                         ->url(fn (Booking $r) => static::getUrl(parameters: ['action' => 'create', 'actionArguments' => ['from' => $r->id]])),
-                    EditAction::make()->label('Sửa')->using(fn (Booking $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data, $record))),
+                    EditAction::make()->label('Sửa')->slideOver()->using(fn (Booking $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data, $record))),
                 ])->tooltip('Thao tác'),
             ])->recordAction('view')->recordClasses(fn (Booking $record) => $record->is_overdue ? 'forest-overdue-row' : ($record->needs_reminder && ! static::isSampleOwner() ? 'forest-reminder-row' : null))->defaultSort('id', 'desc')->poll('60s')->emptyStateHeading('Chưa có đợt hợp tác');
     }

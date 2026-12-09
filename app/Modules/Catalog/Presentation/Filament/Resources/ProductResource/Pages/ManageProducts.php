@@ -14,6 +14,6 @@ class ManageProducts extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Thêm sản phẩm')->modalHeading('Thêm sản phẩm')];
+        return [CreateAction::make()->label('Thêm sản phẩm')->modalHeading('Thêm sản phẩm')->slideOver()];
     }
 }

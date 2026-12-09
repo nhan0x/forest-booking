@@ -20,6 +20,6 @@ class ManagePayments extends ManageRecords
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Ghi nhận')->modalHeading('Ghi hoàn tiền / chi trực tiếp')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RecordPayment::class)->handle($data)))];
+        return [CreateAction::make()->label('Ghi nhận')->modalHeading('Ghi hoàn tiền / chi trực tiếp')->slideOver()->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RecordPayment::class)->handle($data)))];
     }
 }

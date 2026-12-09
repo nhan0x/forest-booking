@@ -64,7 +64,7 @@ class ProductResource extends Resource
         ])->filters([
             SelectFilter::make('brand')->label('Thương hiệu')->options(fn () => Product::distinct()->orderBy('brand')->pluck('brand', 'brand')),
             TernaryFilter::make('is_active')->label('Trạng thái')->trueLabel('Đang book')->falseLabel('Đã ẩn'),
-        ])->recordActions([EditAction::make()->label('Sửa')->iconButton()->tooltip('Sửa')])
+        ])->recordActions([EditAction::make()->label('Sửa')->iconButton()->tooltip('Sửa')->slideOver()])
             ->defaultSort(fn (Builder $query) => $query->orderBy('brand')->orderBy('sort')->orderBy('name'))
             ->paginated(false);
     }

@@ -105,7 +105,7 @@ class CreatorResource extends Resource
                 ->visible(fn () => Gate::allows('create', Booking::class))
                 ->url(fn (Creator $r) => BookingResource::getUrl(parameters: ['action' => 'create', 'actionArguments' => ['creator' => $r->id]])),
             ActionGroup::make([
-                ViewAction::make()->label('Hồ sơ')->modalHeading(fn (Creator $r) => '@'.$r->tiktok_id)->schema([
+                ViewAction::make()->label('Hồ sơ')->slideOver()->modalHeading(fn (Creator $r) => '@'.$r->tiktok_id)->schema([
                     Section::make('Liên hệ')->schema([
                         TextEntry::make('name')->label('Tên KOC')->copyable()->copyMessage('Đã chép tên'),
                         TextEntry::make('owner.display_name')->label('Phụ trách')->placeholder('—'),
@@ -138,7 +138,7 @@ class CreatorResource extends Resource
                         TextEntry::make('payment_status')->label('Thanh toán'),
                     ])->columns(4),
                 ]),
-                EditAction::make()->label('Sửa'),
+                EditAction::make()->label('Sửa')->slideOver(),
             ])->tooltip('Thao tác'),
         ])->recordAction('view')->defaultSort('id', 'desc');
     }
