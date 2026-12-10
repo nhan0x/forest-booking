@@ -42,16 +42,24 @@ class BookingStageAndConflictTest extends TestCase
             'promised_clips' => 2, 'sample_products' => [$this->productId('Dầu ủ')], 'sample_status' => 'pending', 'status' => 'active', ...$overrides];
     }
 
-    public function test_stage_moves_from_sample_to_done_on_its_own_and_deadline_defaults_to_seven_days(): void
+    public function test_stage_moves_from_sample_to_done_on_its_own_and_a_sent_sample_needs_an_air_deadline(): void
     {
         $this->actingAs($this->thao);
         $creator = Creator::create(['name' => 'Mới', 'tiktok_id' => 'stage.koc', 'created_by' => $this->thao->id]);
         $booking = app(SaveBooking::class)->handle($this->input($creator, $this->thao));
         $this->assertSame(BookingStage::New, $booking->fresh()->stage);
 
-        $booking = app(SaveBooking::class)->handle($this->input($creator, $this->thao, ['sample_status' => 'sent', 'sent_at' => '2026-12-02']), $booking);
+        try {
+            app(SaveBooking::class)->handle($this->input($creator, $this->thao, ['sample_status' => 'sent', 'sent_at' => '2026-12-02']), $booking);
+            $this->fail('A sent sample without an air deadline must be refused.');
+        } catch (ValidationException $e) {
+            $this->assertSame(['data.air_deadline' => ['Nhập hạn air clip khi đã gửi mẫu.']], $e->errors());
+        }
+        $this->assertNull($booking->fresh()->air_deadline, 'Nothing is set to a default deadline');
+
+        $booking = app(SaveBooking::class)->handle($this->input($creator, $this->thao, ['sample_status' => 'sent', 'sent_at' => '2026-12-02', 'air_deadline' => '2026-12-15']), $booking);
         $this->assertSame(BookingStage::SampleSent, $booking->fresh()->stage);
-        $this->assertSame('2026-12-09', $booking->fresh()->air_deadline->toDateString());
+        $this->assertSame('2026-12-15', $booking->fresh()->air_deadline->toDateString());
 
         foreach (['7900000000000000001', '7900000000000000002'] as $i => $id) {
             app(SaveVideo::class)->handle(['booking_id' => $booking->id, 'url' => 'https://www.tiktok.com/@stage.koc/video/'.$id, 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-12-05']);

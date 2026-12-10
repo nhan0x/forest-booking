@@ -99,7 +99,8 @@ class BookingResource extends Resource
                 Select::make('sample_products')->label('Sản phẩm gửi mẫu')->multiple()->options(fn (?Booking $record) => Product::options($record?->sample_products ?? []))->required(),
                 Select::make('sample_status')->label('Gửi mẫu')->options(['pending' => 'Chưa gửi', 'sent' => 'Đã gửi'])->default('pending')->required()->live(),
                 DatePicker::make('sent_at')->label('Ngày gửi mẫu')->default(today())->visible(fn (Get $get) => $get('sample_status') === 'sent'),
-                DatePicker::make('air_deadline')->label('Hạn air clip')->visible(fn (Get $get) => $get('sample_status') === 'sent')->helperText('Để trống: tự đặt '.BookingStage::DEFAULT_AIR_DAYS.' ngày sau ngày gửi mẫu.'),
+                DatePicker::make('air_deadline')->label('Hạn air clip')->visible(fn (Get $get) => $get('sample_status') === 'sent')
+                    ->required(fn (Get $get) => $get('sample_status') === 'sent')->validationMessages(['required' => 'Nhập hạn air clip khi đã gửi mẫu.']),
             ])->columns(2),
             Section::make('Khác')->schema([
                 Textarea::make('notes')->label('Ghi chú')->rows(2)->columnSpanFull(),

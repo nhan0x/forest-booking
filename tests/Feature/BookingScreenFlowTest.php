@@ -44,6 +44,19 @@ class BookingScreenFlowTest extends TestCase
         $this->assertSame('active', $booking->status);
     }
 
+    public function test_a_booking_whose_sample_was_sent_cannot_be_created_without_an_air_deadline(): void
+    {
+        $creator = Creator::create(['name' => 'KOC gửi mẫu', 'tiktok_id' => 'sent.koc', 'created_by' => $this->staff->id, 'owner_id' => $this->staff->id]);
+        $form = ['creator_id' => $creator->id, 'cooperation_month' => '2026-12', 'fee' => '0', 'fee_type' => 'batch', 'promised_clips' => 1, 'sample_products' => [$this->productId('Xịt')], 'sample_status' => 'sent', 'sent_at' => '2026-12-10'];
+
+        Livewire::test(ManageBookings::class)->callAction('create', $form)
+            ->assertHasActionErrors(['air_deadline' => 'Nhập hạn air clip khi đã gửi mẫu.']);
+        $this->assertFalse(Booking::where('creator_id', $creator->id)->exists());
+
+        Livewire::test(ManageBookings::class)->callAction('create', [...$form, 'air_deadline' => '2026-12-20'])->assertHasNoActionErrors();
+        $this->assertSame('2026-12-20', Booking::where('creator_id', $creator->id)->firstOrFail()->air_deadline->toDateString());
+    }
+
     public function test_add_videos_from_the_booking_row_and_quick_tabs(): void
     {
         $booking = Booking::where('owner_id', $this->staff->id)->where('status', 'active')->firstOrFail();

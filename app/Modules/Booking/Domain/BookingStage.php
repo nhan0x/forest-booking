@@ -17,9 +17,6 @@ enum BookingStage: string
     case Done = 'done';
     case Cancelled = 'cancelled';
 
-    /** Days after sending the sample before the first clip is due, when staff leave the deadline empty. */
-    public const DEFAULT_AIR_DAYS = 7;
-
     public function label(): string
     {
         return match ($this) {

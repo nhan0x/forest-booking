@@ -3,7 +3,6 @@
 namespace App\Modules\Booking\Application;
 
 use App\Models\User;
-use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use Carbon\Carbon;
@@ -70,7 +69,7 @@ final class SaveBooking
             $data['sample_product_code'] = SampleBrandWorkspace::defaultProductCodeFor($data['sample_products'][0] ?? null);
         }
         if ($data['sample_status'] === 'sent' && empty($data['air_deadline']) && ! $isSampleOwner) {
-            $data['air_deadline'] = $booking?->air_deadline?->toDateString() ?? Carbon::parse($data['sent_at'])->addDays(BookingStage::DEFAULT_AIR_DAYS)->toDateString();
+            throw ValidationException::withMessages(['data.air_deadline' => 'Nhập hạn air clip khi đã gửi mẫu.']);
         }
         $data['awaiting_demo'] = (bool) ($data['awaiting_demo'] ?? $booking?->awaiting_demo ?? false);
         $acknowledged = (bool) ($data['acknowledge_conflict'] ?? false);

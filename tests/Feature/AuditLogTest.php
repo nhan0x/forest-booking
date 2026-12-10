@@ -30,7 +30,7 @@ class AuditLogTest extends TestCase
         $this->actingAs($manager);
         $booking = Booking::where('fee_type', 'batch')->whereNotNull('promised_clips')->firstOrFail();
         $oldFee = $booking->fee;
-        app(SaveBooking::class)->handle([...$booking->only(['creator_id', 'owner_id', 'fee_type', 'promised_clips', 'sample_products', 'sample_status', 'status', 'notes']), 'cooperation_month' => $booking->cooperation_month->toDateString(), 'sent_at' => $booking->sent_at?->toDateString(), 'fee' => $oldFee + 50000], $booking);
+        app(SaveBooking::class)->handle([...$booking->only(['creator_id', 'owner_id', 'fee_type', 'promised_clips', 'sample_products', 'sample_status', 'status', 'notes']), 'cooperation_month' => $booking->cooperation_month->toDateString(), 'sent_at' => $booking->sent_at?->toDateString(), 'air_deadline' => $booking->air_deadline?->toDateString() ?? '2026-12-31', 'fee' => $oldFee + 50000], $booking);
 
         $log = AuditLog::where('entity_id', $booking->id)->where('event', 'updated')->latest('id')->firstOrFail();
         $this->assertSame($manager->id, $log->actor_id);

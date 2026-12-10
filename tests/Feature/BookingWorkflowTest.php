@@ -58,6 +58,7 @@ class BookingWorkflowTest extends TestCase
         $data = $booking->only(['creator_id', 'owner_id', 'cooperation_month', 'fee', 'fee_type', 'promised_clips', 'sample_products', 'sample_status', 'sent_at', 'status', 'notes']);
         $data['sample_status'] = 'sent';
         $data['sent_at'] = null;
+        $data['air_deadline'] = '2026-11-20';
         $saved = app(SaveBooking::class)->handle($data, $booking);
         $this->assertSame('2026-11-13', $saved->sent_at->toDateString());
         $this->travel(3)->days();
