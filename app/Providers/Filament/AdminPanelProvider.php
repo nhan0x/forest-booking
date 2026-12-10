@@ -57,7 +57,7 @@ class AdminPanelProvider extends PanelProvider
             ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=18">'))
             ->renderHook('panels::head.end', fn () => new HtmlString('<script>try{if(matchMedia("(min-width:1024px)").matches){localStorage.setItem("filament:sidebar:open","false");localStorage.setItem("filament:sidebar:desktop_open","false")}}catch(e){}</script>'))
             ->renderHook('panels::auth.login.form.after', fn () => view('filament.demo-notice'))
-            ->renderHook('panels::body.start', fn () => app()->environment('staging') ? new HtmlString('<div class="forest-staging-bar">BẢN THỬ NGHIỆM (STAGING) · Dữ liệu giả lập · Mọi thay đổi ở đây không ảnh hưởng web thật</div>') : '')
+            ->renderHook('panels::body.start', fn () => app()->environment('staging') ? new HtmlString('<div class="forest-staging-bar">BẢN THỬ NGHIỆM (STAGING) · Bản sao dữ liệu thật · Mọi thay đổi ở đây không ảnh hưởng web thật</div>') : '')
             ->colors([
                 'primary' => Color::Emerald,
             ])
