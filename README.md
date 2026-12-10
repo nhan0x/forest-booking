@@ -21,7 +21,7 @@ Dữ liệu giả lập nằm trong `database/seeders/data/mock-booking.json`. K
 ## Chức năng hiện có
 
 - Hợp tác: tạo mã cố định, chọn KOC, người phụ trách, tháng, số clip, phí cả đợt/mỗi clip, mẫu gửi và ngày gửi tự lưu. Đợt mới bắt buộc nhập phí (0 = freecast) và chọn cách tính phí; đợt nhập từ Sheet còn thiếu phí vẫn sửa được các trường khác.
-- Video: chọn đợt, ngày đăng thực tế, sản phẩm, mã ads; kiểm tra trùng theo ID video. Link rút gọn vt.tiktok.com được tự mở để lấy ID (chỉ gọi tới tên miền tiktok.com). Nút "Dán nhiều link" thêm nhiều video vào một đợt, bỏ qua link trùng và báo lại từng link lỗi.
+- Video: chọn đợt, ngày đăng thực tế, sản phẩm, mã ads; kiểm tra trùng theo ID video. Link rút gọn vt.tiktok.com được tự mở để lấy ID (chỉ gọi tới tên miền tiktok.com). Form "Thêm video" nhận nhiều dòng, mỗi dòng một link kèm mã ads của video đó; nếu một link trùng hoặc lỗi thì chưa lưu video nào và báo lỗi ngay tại dòng đó.
 - Đề xuất chi: nhân viên đề xuất (tự điền thông tin nhận tiền từ Sheet) → quản lý duyệt/từ chối có lý do → kế toán ghi "Đã chuyển" với mã giao dịch. Khoản đang chờ được trừ vào số có thể đề xuất nên không đề xuất trùng; số chuyển phải đúng số đã duyệt. Xuất Excel danh sách chuyển khoản đã duyệt.
 - Thanh toán: sổ các khoản đã chuyển; ghi KOC hoàn tiền (trừ vào đã trả). Chi trực tiếp không qua đề xuất chỉ quản lý làm được.
 - Doanh thu video: tải file .xlsx/.csv xuất từ Seller Center (cột link video + GMV + số món), chọn kỳ dữ liệu; khớp clip đã book theo ID video, giữ cả video ra đơn chưa có trong booking. Kỳ chồng nhau bị chặn để GMV không cộng hai lần.

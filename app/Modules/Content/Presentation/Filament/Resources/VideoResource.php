@@ -14,6 +14,8 @@ use App\Shared\Money;
 use Filament\Actions\Action;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
+use Filament\Forms\Components\Repeater;
+use Filament\Forms\Components\Repeater\TableColumn;
 use Filament\Forms\Components\Select;
 use Filament\Forms\Components\Textarea;
 use Filament\Forms\Components\TextInput;
@@ -103,10 +105,10 @@ class VideoResource extends Resource
                         $set('payee', SaveVideo::suggestedPayee($booking));
                     }
                 }),
-            TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000),
+            TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)->hiddenOn('create'),
             Select::make('product_id')->label('Sản phẩm gắn link')->options(fn (?Video $record) => $isSampleOwner ? SampleBrandWorkspace::productOptions([$record?->product_id]) : Product::options([$record?->product_id]))->required(),
             DatePicker::make('published_at')->label($isSampleOwner ? 'Ngày đăng (không bắt buộc)' : 'Ngày đăng thực tế')->default($isSampleOwner ? null : today())->required(! $isSampleOwner),
-            Textarea::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->maxLength(2000)
+            Textarea::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->maxLength(2000)->hiddenOn('create')
                 ->live(onBlur: true)
                 ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
                     if ($isSampleOwner || blank($state) || filled($get('payment_due_at'))) {
@@ -116,6 +118,25 @@ class VideoResource extends Resource
                 }),
             MoneyInput::make('clip_fee')->label('Phí clip (không bắt buộc)')->placeholder('Để trống')
                 ->visible(! $isSampleOwner),
+            Repeater::make('videos')->label('Video')->visibleOn('create')->columnSpanFull()
+                ->table([
+                    TableColumn::make('Link video TikTok')->markAsRequired()->width('58%'),
+                    TableColumn::make($isSampleOwner ? 'Mã Spark Ads (nếu có)' : 'Mã ads (nếu có)'),
+                ])
+                ->schema([
+                    TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)
+                        ->placeholder('https://www.tiktok.com/@koc/video/...')
+                        ->validationMessages(['required' => 'Dán link video vào dòng này hoặc xoá dòng đi.', 'url' => 'Link chưa đúng, cần bắt đầu bằng https://']),
+                    TextInput::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->maxLength(2000)
+                        ->live(onBlur: true)
+                        ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
+                            if ($isSampleOwner || blank($state) || filled($get('../../payment_due_at'))) {
+                                return;
+                            }
+                            $set('../../payment_due_at', today()->addDays(Video::PAYMENT_DUE_DAYS)->toDateString());
+                        }),
+                ])
+                ->defaultItems(1)->minItems(1)->reorderable(false)->addActionLabel('Thêm link'),
             DatePicker::make('payment_due_at')->label('Hạn thanh toán')
                 ->visible(! $isSampleOwner),
             Textarea::make('payee')->label('Thông tin thanh toán KOC')->rows(2)->maxLength(2000)

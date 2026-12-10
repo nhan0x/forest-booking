@@ -11,6 +11,7 @@ use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource\Pages\ManageVideos;
 use Filament\Facades\Filament;
+use Filament\Forms\Components\Repeater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
@@ -56,17 +57,57 @@ class BulkVideoLinksTest extends TestCase
         $this->assertDatabaseHas('videos', ['video_key' => '7222222222222222222', 'url' => 'https://www.tiktok.com/@abc/video/7222222222222222222']);
     }
 
-    public function test_bulk_action_runs_from_the_video_page(): void
+    public function test_add_video_form_saves_each_link_with_its_own_ads_code(): void
     {
         $staff = User::where('email', 'thao@forest.test')->firstOrFail();
         $this->actingAs($staff);
         Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Repeater::fake();
         $booking = $this->booking($staff);
-        Livewire::test(ManageVideos::class)->callAction('bulkAdd', [
-            'booking_id' => $booking->id, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13',
-            'links' => 'https://www.tiktok.com/@abc/video/7333333333333333333',
-        ])->assertHasNoActionErrors()->assertNotified();
-        $this->assertDatabaseHas('videos', ['video_key' => '7333333333333333333', 'booking_id' => $booking->id]);
+
+        Livewire::test(ManageVideos::class)
+            ->assertActionDoesNotExist('bulkAdd')
+            ->callAction('create', [
+                'booking_id' => $booking->id, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13',
+                'videos' => [
+                    ['url' => 'https://www.tiktok.com/@abc/video/7333333333333333333', 'ads_code' => '#AAAAAAAAAAAAAAAAAAAAAAAA='],
+                    ['url' => 'https://vt.tiktok.com/ZSgood1/', 'ads_code' => ''],
+                ],
+            ])->assertHasNoActionErrors()->assertNotified('Đã thêm 2 video');
+
+        $withCode = Video::where('video_key', '7333333333333333333')->firstOrFail();
+        $this->assertSame($booking->id, $withCode->booking_id);
+        $this->assertSame('#AAAAAAAAAAAAAAAAAAAAAAAA=', $withCode->ads_code);
+        $this->assertSame(today()->addDays(Video::PAYMENT_DUE_DAYS)->toDateString(), $withCode->payment_due_at?->toDateString());
+        $waiting = Video::where('video_key', '7111111111111111111')->firstOrFail();
+        $this->assertNull($waiting->ads_code);
+        $this->assertNull($waiting->payment_due_at);
+    }
+
+    public function test_add_video_form_saves_nothing_and_points_at_the_bad_row(): void
+    {
+        $staff = User::where('email', 'thao@forest.test')->firstOrFail();
+        $this->actingAs($staff);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Repeater::fake();
+        $booking = $this->booking($staff);
+        $existing = Video::create(['booking_id' => $booking->id, 'video_key' => '7555555555555555555', 'url' => 'https://www.tiktok.com/@a/video/7555555555555555555', 'product_id' => $this->productId('Xịt')]);
+        $before = Video::count();
+        $form = ['booking_id' => $booking->id, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13'];
+
+        $page = Livewire::test(ManageVideos::class)->callAction('create', [...$form, 'videos' => [
+            ['url' => 'https://www.tiktok.com/@abc/video/7444444444444444444', 'ads_code' => ''],
+            ['url' => $existing->url, 'ads_code' => ''],
+        ]]);
+        $this->assertStringContainsString('Video đã có trong đợt', $page->errors()->first('mountedActions.0.data.videos.1.url'));
+        $this->assertSame($before, Video::count());
+
+        $page = Livewire::test(ManageVideos::class)->callAction('create', [...$form, 'videos' => [
+            ['url' => 'https://www.tiktok.com/@abc/video/7444444444444444444', 'ads_code' => ''],
+            ['url' => 'https://www.tiktok.com/@abc/video/7444444444444444444', 'ads_code' => ''],
+        ]]);
+        $this->assertSame('Link này đã nhập ở một dòng phía trên.', $page->errors()->first('mountedActions.0.data.videos.1.url'));
+        $this->assertSame($before, Video::count());
     }
 
     public function test_booking_choices_show_the_koc_and_month_without_the_booking_code(): void

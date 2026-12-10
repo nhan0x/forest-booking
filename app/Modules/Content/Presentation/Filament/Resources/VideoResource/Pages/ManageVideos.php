@@ -3,24 +3,14 @@
 namespace App\Modules\Content\Presentation\Filament\Resources\VideoResource\Pages;
 
 use App\Modules\Booking\Application\SampleBrandWorkspace;
-use App\Modules\Booking\Infrastructure\Persistence\Booking;
-use App\Modules\Catalog\Infrastructure\Persistence\Product;
-use App\Modules\Content\Application\BulkAddVideos;
-use App\Modules\Content\Application\SaveVideo;
+use App\Modules\Content\Application\AddVideos;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
-use App\Shared\Concerns\ReportsActionErrors;
 use App\Shared\Export\XlsxWriter;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
-use Filament\Forms\Components\DatePicker;
-use Filament\Forms\Components\Select;
-use Filament\Forms\Components\Textarea;
-use Filament\Notifications\Notification;
 use Filament\Resources\Pages\ManageRecords;
-use Filament\Schemas\Components\Utilities\Get;
-use Filament\Schemas\Components\Utilities\Set;
-use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\ValidationException;
 
 class ManageVideos extends ManageRecords
 {
@@ -65,41 +55,26 @@ class ManageVideos extends ManageRecords
                             $v->ads_code,
                         ])
                 )),
-            Action::make('bulkAdd')->label('Dán nhiều link')->icon('heroicon-o-clipboard-document-list')->color('gray')
-                ->visible(fn () => Gate::allows('create', Video::class))
-                ->modalHeading('Thêm nhiều video vào một đợt')
-                ->modalDescription('Dán mỗi link một dòng. Link rút gọn vt.tiktok.com sẽ tự mở để lấy ID video; link trùng sẽ bị bỏ qua và báo lại.')
-                ->schema([
-                    Select::make('booking_id')->label('Đợt hợp tác')
-                        ->options(fn () => VideoResource::bookingOptions(Booking::visibleTo(auth()->user())->where('status', 'active')->latest('id')))
-                        ->searchable()->required()->live()
-                        ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
-                            if ($isSampleOwner || ! $state || filled($get('payee'))) {
-                                return;
-                            }
-                            $booking = Booking::find($state);
-                            if ($booking) {
-                                $set('payee', SaveVideo::suggestedPayee($booking));
-                            }
-                        }),
-                    Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => Product::options())->required(),
-                    DatePicker::make('published_at')->label('Ngày đăng')->default(today())->required(),
-                    DatePicker::make('payment_due_at')->label('Hạn thanh toán')->visible(! $isSampleOwner),
-                    Textarea::make('ads_code')->label('Mã ads (nếu dùng chung)')->rows(2),
-                    Textarea::make('payee')->label('Thông tin thanh toán KOC')->rows(2)->maxLength(2000)->visible(! $isSampleOwner),
-                    Textarea::make('links')->label('Các link video')->rows(8)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
-                ])
-                ->action(function (array $data): void {
-                    $result = app(BulkAddVideos::class)->handle($data);
-                    $failed = collect($result['failed'])->map(fn ($f) => '• '.$f['link'].' — '.$f['reason'])->implode("\n");
-                    Notification::make()
-                        ->title('Đã thêm '.count($result['added']).' video'.($result['failed'] ? ', '.count($result['failed']).' link không thêm được' : ''))
-                        ->body($failed ?: null)
-                        ->{$result['failed'] ? 'warning' : 'success'}()
-                        ->persistent((bool) $result['failed'])
-                        ->send();
+            CreateAction::make()->label('Thêm video')->modalHeading('Thêm video')
+                ->modalDescription('Mỗi dòng là một video: dán link TikTok và mã ads của chính video đó (nếu có). Bấm "Thêm link" để thêm video khác của cùng đợt.')
+                ->successNotificationTitle(fn (array $data) => 'Đã thêm '.count($data['videos'] ?? []).' video')
+                ->using(function (array $data, Action $action): ?Video {
+                    $form = 'mountedActions.'.$action->getNestingIndex().'.data';
+                    // Saved data lists the rows as 0, 1, 2…; the form keys them by its own row ids, which errors must use.
+                    $rows = array_values($data['videos'] ?? []);
+                    $rowKeys = array_keys(data_get($action->getLivewire(), $form.'.videos') ?? []);
+                    if (count($rowKeys) === count($rows)) {
+                        $rows = array_combine($rowKeys, $rows);
+                    }
+                    unset($data['videos']);
+                    try {
+                        $videos = app(AddVideos::class)->handle($data, $rows);
+                    } catch (ValidationException $e) {
+                        throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(fn (array $messages, string $field) => [$form.'.'.$field => $messages])->all());
+                    }
+
+                    return $videos === [] ? null : end($videos);
                 }),
-            CreateAction::make()->label('Thêm video')->modalHeading('Thêm một video')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data))),
         ];
     }
 }
