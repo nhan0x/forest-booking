@@ -11,6 +11,7 @@ use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Modules\Content\Application\BulkAddVideos;
+use App\Modules\Creators\Application\FindDuplicateCreator;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use App\Shared\Concerns\ReportsActionErrors;
 use App\Shared\Forms\MoneyInput;
@@ -77,8 +78,8 @@ class BookingResource extends Resource
                     ->createOptionForm([
                         TextInput::make('tiktok_id')->label('ID TikTok')->required()->maxLength(255)->regex('/^@?[a-zA-Z0-9._]+$/')->helperText('VD: linhan.review (có hoặc không có @).')
                             ->rule(fn () => function (string $attribute, $value, \Closure $fail): void {
-                                if (Creator::where('tiktok_id', strtolower(ltrim((string) $value, '@')))->exists()) {
-                                    $fail('KOC này đã có trong danh bạ, hãy gõ ID vào ô tìm kiếm để chọn.');
+                                if ($duplicate = app(FindDuplicateCreator::class)->message($value, auth()->user())) {
+                                    $fail($duplicate.' Gõ ID vào ô tìm kiếm để chọn KOC này.');
                                 }
                             }),
                         TextInput::make('name')->label('Tên KOC')->required()->maxLength(255),
@@ -118,8 +119,8 @@ class BookingResource extends Resource
                     ->createOptionForm([
                         TextInput::make('tiktok_id')->label('ID TikTok')->required()->maxLength(255)->regex('/^@?[a-zA-Z0-9._]+$/')->helperText('VD: t.trang.94 (có hoặc không có @).')
                             ->rule(fn () => function (string $attribute, $value, \Closure $fail): void {
-                                if (Creator::where('tiktok_id', strtolower(ltrim((string) $value, '@')))->exists()) {
-                                    $fail('KOC này đã có trong danh bạ, hãy gõ ID vào ô tìm kiếm để chọn.');
+                                if ($duplicate = app(FindDuplicateCreator::class)->message($value, auth()->user())) {
+                                    $fail($duplicate.' Gõ ID vào ô tìm kiếm để chọn KOC này.');
                                 }
                             }),
                         TextInput::make('name')->label('Tên KOC (không bắt buộc)')->maxLength(255)->helperText('Để trống sẽ tự lấy theo ID TikTok.'),

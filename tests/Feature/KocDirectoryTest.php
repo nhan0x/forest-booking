@@ -97,6 +97,37 @@ class KocDirectoryTest extends TestCase
         $this->assertSame($manager->id, Creator::where('tiktok_id', 'koc.quanly')->value('owner_id'));
     }
 
+    public function test_adding_a_koc_someone_else_looks_after_names_that_person(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $thao = User::factory()->create(['role' => 'staff', 'name' => 'Thu Thảo', 'zalo_name' => 'Khánh Như']);
+        $an = User::factory()->create(['role' => 'staff', 'name' => 'Thu An']);
+        Creator::create(['name' => 'Linh An', 'tiktok_id' => 'linhan.review', 'owner_id' => $thao->id]);
+        $this->actingAs($an);
+
+        $page = Livewire::test(ManageCreators::class)->callAction('create', ['name' => 'Linh An', 'tiktok_id' => '@LinhAn.Review'])->assertHasActionErrors(['tiktok_id']);
+        $this->assertSame(['KOC @linhan.review (Linh An) đã có trong danh bạ, do Thu Thảo (Zalo: Khánh Như) phụ trách.'], $page->errors()->get('mountedActions.0.data.tiktok_id'));
+        $this->assertSame(1, Creator::count());
+
+        $this->actingAs($thao);
+        Livewire::test(ManageCreators::class)->callAction('create', ['name' => 'Linh An', 'tiktok_id' => 'linhan.review'])
+            ->assertHasActionErrors(['tiktok_id' => 'KOC @linhan.review (Linh An) đã có trong danh bạ của bạn rồi.']);
+    }
+
+    public function test_form_errors_say_exactly_what_to_fix_and_an_id_pasted_with_at_sign_is_cleaned(): void
+    {
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        $this->actingAs(User::factory()->create(['role' => 'staff']));
+
+        Livewire::test(ManageCreators::class)->callAction('create', ['name' => '', 'tiktok_id' => ''])
+            ->assertHasActionErrors(['name' => 'Nhập tên KOC.', 'tiktok_id' => 'Nhập ID TikTok của KOC.']);
+        $page = Livewire::test(ManageCreators::class)->callAction('create', ['name' => 'Mai', 'tiktok_id' => 'https://www.tiktok.com/@mai.koc'])->assertHasActionErrors(['tiktok_id']);
+        $this->assertSame(['ID TikTok chỉ gồm chữ không dấu, số, dấu chấm và gạch dưới, không dán đường dẫn. Ví dụ: linhan.review'], $page->errors()->get('mountedActions.0.data.tiktok_id'));
+
+        Livewire::test(ManageCreators::class)->callAction('create', ['name' => 'Mai', 'tiktok_id' => '@Mai.Koc'])->assertHasNoActionErrors();
+        $this->assertTrue(Creator::where('tiktok_id', 'mai.koc')->exists());
+    }
+
     public function test_owner_is_shown_with_real_name_and_zalo_name(): void
     {
         Filament::setCurrentPanel(Filament::getPanel('admin'));

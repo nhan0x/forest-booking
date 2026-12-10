@@ -8,6 +8,7 @@ use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
 use App\Modules\Creators\Application\CreatorHistory;
+use App\Modules\Creators\Application\FindDuplicateCreator;
 use App\Modules\Creators\Domain\ContactCard;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use App\Shared\Money;
@@ -50,14 +51,26 @@ class CreatorResource extends Resource
     public static function form(Schema $schema): Schema
     {
         return $schema->components([
-            TextInput::make('name')->label('Tên KOC')->required()->maxLength(255),
-            TextInput::make('tiktok_id')->label('ID TikTok')->required()->maxLength(255)->regex('/^[a-zA-Z0-9._]+$/')->unique(ignoreRecord: true)->validationMessages(['unique' => 'KOC này đã có trong danh bạ. Vào Hợp tác → Thêm hợp tác và tìm theo ID để book; hệ thống sẽ báo nếu nhân viên khác đang làm với KOC này.'])->helperText('Không nhập @ hoặc đường dẫn.'),
-            Textarea::make('contact')->label('SĐT và địa chỉ')->helperText('Ghi SĐT và địa chỉ nhận mẫu, ví dụ: 0912 345 678 - 12 Lê Lợi, P. Bến Nghé, Q.1, TP.HCM. Danh bạ tự tách SĐT và địa chỉ để chép nhanh.')->rows(3)->columnSpanFull(),
+            TextInput::make('name')->label('Tên KOC')->required()->maxLength(255)
+                ->validationMessages(['required' => 'Nhập tên KOC.', 'max' => 'Tên KOC tối đa 255 ký tự.']),
+            TextInput::make('tiktok_id')->label('ID TikTok')->required()->maxLength(255)->regex('/^@?[a-zA-Z0-9._]+$/')
+                ->rule(fn (?Creator $record) => function (string $attribute, $value, \Closure $fail) use ($record): void {
+                    if ($duplicate = app(FindDuplicateCreator::class)->message($value, auth()->user(), $record?->id)) {
+                        $fail($duplicate);
+                    }
+                })
+                ->dehydrateStateUsing(fn (?string $state) => FindDuplicateCreator::normalize($state))
+                ->validationMessages([
+                    'required' => 'Nhập ID TikTok của KOC.',
+                    'regex' => 'ID TikTok chỉ gồm chữ không dấu, số, dấu chấm và gạch dưới, không dán đường dẫn. Ví dụ: linhan.review',
+                    'max' => 'ID TikTok tối đa 255 ký tự.',
+                ]),
+            Textarea::make('contact')->label('SĐT và địa chỉ')->rows(3)->columnSpanFull(),
             Select::make('owner_id')->label('Nhân viên phụ trách')->options(fn () => User::whereIn('role', ['staff', 'manager'])->where('is_active', true)->orderBy('name')->get()->pluck('display_name', 'id'))
                 ->required(fn () => auth()->user()->role === 'manager')->visible(fn (string $operation) => auth()->user()->role === 'manager' && $operation === 'edit')
-                ->helperText('Người theo dõi KOC này. Ai thêm KOC mới (kể cả quản lý) thì tự là người phụ trách.'),
-            Select::make('rating')->label('Đánh giá')->options(self::RATINGS)->default('normal')->required()->disabled(fn () => auth()->user()->role !== 'manager')->helperText('Chỉ quản lý đổi. "Không book" sẽ chặn tạo đợt mới nếu chưa xác nhận.'),
-            Textarea::make('rating_note')->label('Lý do đánh giá')->disabled(fn () => auth()->user()->role !== 'manager'),
+                ->validationMessages(['required' => 'Chọn nhân viên phụ trách.']),
+            Select::make('rating')->label('Đánh giá')->options(self::RATINGS)->default('normal')->required()->validationMessages(['required' => 'Chọn đánh giá.']),
+            Textarea::make('rating_note')->label('Lý do đánh giá'),
         ])->columns(2);
     }
 

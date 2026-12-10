@@ -35,13 +35,16 @@ class CreatorProfileTest extends TestCase
         Livewire::test(ManageCreators::class)->mountTableAction('view', $booking->creator)->assertSuccessful();
     }
 
-    public function test_only_manager_can_change_rating(): void
+    public function test_staff_can_rate_the_koc_they_look_after(): void
     {
         $staff = User::where('email', 'thao@forest.test')->firstOrFail();
         $creator = Booking::where('owner_id', $staff->id)->firstOrFail()->creator;
         $creator->update(['created_by' => $staff->id, 'owner_id' => $staff->id]);
         $this->actingAs($staff);
-        Livewire::test(ManageCreators::class)->callTableAction('edit', $creator, ['rating' => 'blacklist', 'name' => $creator->name, 'tiktok_id' => $creator->tiktok_id]);
-        $this->assertSame('normal', $creator->fresh()->rating);
+        Livewire::test(ManageCreators::class)
+            ->callTableAction('edit', $creator, ['rating' => 'blacklist', 'rating_note' => 'Nhận mẫu không air', 'name' => $creator->name, 'tiktok_id' => $creator->tiktok_id])
+            ->assertHasNoTableActionErrors();
+        $this->assertSame('blacklist', $creator->fresh()->rating);
+        $this->assertSame('Nhận mẫu không air', $creator->fresh()->rating_note);
     }
 }
