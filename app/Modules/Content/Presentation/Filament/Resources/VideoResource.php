@@ -5,6 +5,7 @@ namespace App\Modules\Content\Presentation\Filament\Resources;
 use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
+use App\Modules\Content\Application\AddVideos;
 use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Payments\Application\RecordPayment;
@@ -29,6 +30,8 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Js;
+use Illuminate\Support\Str;
 
 class VideoResource extends Resource
 {
@@ -88,6 +91,33 @@ class VideoResource extends Resource
         ])->all();
     }
 
+    /**
+     * A one-line box drops the line breaks of a pasted list, so catch a paste of several lines (or of two sheet
+     * columns) and send it whole to the server, which spreads it over the rows.
+     *
+     * @return array<string, string>
+     */
+    private static function pasteListAttributes(TextInput $component): array
+    {
+        $statePath = Js::from($component->getStatePath());
+
+        return ['x-on:paste' => "const text = (\$event.clipboardData || window.clipboardData).getData('text'); if (/[\\r\\n\\t]/.test(text.trim())) { \$event.preventDefault(); \$wire.set({$statePath}, text); }"];
+    }
+
+    /**
+     * When a whole list lands in one row's link or ads code box, fill that row and the ones below with it.
+     *
+     * @param  'url'|'ads_code'  $field
+     */
+    private static function spreadPastedList(string $field, ?string $state, TextInput $component, Get $get, Set $set): void
+    {
+        if ($state === null || ! preg_match('/[\r\n\t]/', trim($state))) {
+            return;
+        }
+        $row = Str::of($component->getStatePath())->beforeLast('.')->afterLast('.')->toString();
+        $set('../../videos', AddVideos::spreadPastedList($get('../../videos') ?? [], $row, $field, $state));
+    }
+
     public static function form(Schema $schema): Schema
     {
         $isSampleOwner = SampleBrandWorkspace::isOwner(auth()->user());
@@ -125,12 +155,18 @@ class VideoResource extends Resource
                 ])
                 ->schema([
                     TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)
-                        ->placeholder('https://www.tiktok.com/@koc/video/...')
+                        ->placeholder('Dán 1 link hoặc cả danh sách link')
+                        ->extraInputAttributes(fn (TextInput $component): array => self::pasteListAttributes($component))
+                        ->afterStateUpdated(fn (?string $state, TextInput $component, Get $get, Set $set) => self::spreadPastedList('url', $state, $component, $get, $set))
                         ->validationMessages(['required' => 'Dán link video vào dòng này hoặc xoá dòng đi.', 'url' => 'Link chưa đúng, cần bắt đầu bằng https://']),
                     TextInput::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->maxLength(2000)
+                        ->placeholder('Dán 1 mã hoặc cả danh sách mã')
+                        ->extraInputAttributes(fn (TextInput $component): array => self::pasteListAttributes($component))
                         ->live(onBlur: true)
-                        ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
-                            if ($isSampleOwner || blank($state) || filled($get('../../payment_due_at'))) {
+                        ->afterStateUpdated(function (?string $state, TextInput $component, Get $get, Set $set) use ($isSampleOwner): void {
+                            self::spreadPastedList('ads_code', $state, $component, $get, $set);
+                            $anyAdsCode = collect($get('../../videos') ?? [])->contains(fn (array $row): bool => filled($row['ads_code'] ?? null));
+                            if ($isSampleOwner || ! $anyAdsCode || filled($get('../../payment_due_at'))) {
                                 return;
                             }
                             $set('../../payment_due_at', today()->addDays(Video::PAYMENT_DUE_DAYS)->toDateString());

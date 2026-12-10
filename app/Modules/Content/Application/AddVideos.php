@@ -4,6 +4,7 @@ namespace App\Modules\Content\Application;
 
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -54,6 +55,53 @@ final class AddVideos
 
             return $saved;
         });
+    }
+
+    /**
+     * Spread a pasted list over the form rows, one line per video, starting at the row it was pasted into
+     * and adding rows when the list is longer. Pasted into "url", every line with a link fills a row; pasted into
+     * "ads_code", line N (blank lines included) goes to the Nth row. Two columns copied together from a sheet
+     * (link and ads code, separated by a tab) fill both fields of each row.
+     *
+     * @param  array<int|string, array{url?: ?string, ads_code?: ?string}>  $rows  the form rows, in order
+     * @param  'url'|'ads_code'  $field  the field the list was pasted into
+     * @return array<int|string, array{url?: ?string, ads_code?: ?string}>
+     */
+    public static function spreadPastedList(array $rows, int|string $fromRow, string $field, string $text): array
+    {
+        $entries = [];
+        foreach (preg_split('/\R/', trim($text, "\r\n")) as $line) {
+            preg_match('~https?://[^\s,;"\'<>]+~i', $line, $match);
+            $link = isset($match[0]) ? rtrim($match[0], '.)') : null;
+            $cells = array_values(array_filter(array_map('trim', explode("\t", $line)), fn (string $cell): bool => $cell !== ''));
+            $others = array_values(array_filter($cells, fn (string $cell): bool => $link === null || ! str_contains($cell, $link)));
+            $twoColumns = count($cells) > 1;
+
+            if ($field === 'url' && $link === null) {
+                continue;
+            }
+            $entry = [];
+            if ($field === 'url' || ($twoColumns && $link !== null)) {
+                $entry['url'] = $link;
+            }
+            if ($field === 'ads_code' || $twoColumns) {
+                $entry['ads_code'] = $others[0] ?? null;
+            }
+            $entries[] = $entry;
+        }
+
+        $keys = array_map('strval', array_keys($rows));
+        $rows = array_combine($keys, array_values($rows));
+        $index = array_search((string) $fromRow, $keys, true);
+        $index = $index === false ? count($keys) : $index;
+        foreach ($entries as $entry) {
+            $key = $keys[$index] ?? (string) Str::uuid();
+            $keys[$index] = $key;
+            $rows[$key] = [...['url' => null, 'ads_code' => null], ...($rows[$key] ?? []), ...$entry];
+            $index++;
+        }
+
+        return $rows;
     }
 
     /**

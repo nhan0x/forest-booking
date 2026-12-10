@@ -56,7 +56,7 @@ class ManageVideos extends ManageRecords
                         ])
                 )),
             CreateAction::make()->label('Thêm video')->modalHeading('Thêm video')
-                ->modalDescription('Mỗi dòng là một video: dán link TikTok và mã ads của chính video đó (nếu có). Bấm "Thêm link" để thêm video khác của cùng đợt.')
+                ->modalDescription('Mỗi dòng là một video. Dán cả danh sách link (mỗi link một dòng) vào ô Link là tự tách thành từng dòng; dán danh sách mã ads vào ô Mã ads thì mã thứ nhất vào video thứ nhất, lần lượt theo thứ tự. Copy 2 cột link + mã ads từ Sheet dán vào ô Link cũng được.')
                 ->successNotificationTitle(fn (array $data) => 'Đã thêm '.count($data['videos'] ?? []).' video')
                 ->using(function (array $data, Action $action): ?Video {
                     $form = 'mountedActions.'.$action->getNestingIndex().'.data';

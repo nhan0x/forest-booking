@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Models\User;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Infrastructure\Persistence\BookingSourceRow;
+use App\Modules\Content\Application\AddVideos;
 use App\Modules\Content\Application\BulkAddVideos;
 use App\Modules\Content\Application\ResolveTikTokLink;
 use App\Modules\Content\Infrastructure\Persistence\Video;
@@ -108,6 +109,50 @@ class BulkVideoLinksTest extends TestCase
         ]]);
         $this->assertSame('Link này đã nhập ở một dòng phía trên.', $page->errors()->first('mountedActions.0.data.videos.1.url'));
         $this->assertSame($before, Video::count());
+    }
+
+    public function test_pasting_a_list_of_links_then_a_list_of_ads_codes_fills_one_row_per_video(): void
+    {
+        $staff = User::where('email', 'thao@forest.test')->firstOrFail();
+        $this->actingAs($staff);
+        Filament::setCurrentPanel(Filament::getPanel('admin'));
+        Repeater::fake();
+        $booking = $this->booking($staff);
+
+        $page = Livewire::test(ManageVideos::class)->mountAction('create')
+            ->fillForm(['booking_id' => $booking->id, 'product_id' => $this->productId('Dầu ủ'), 'published_at' => '2026-11-13'])
+            ->set('mountedActions.0.data.videos.0.url', "https://www.tiktok.com/@abc/video/7611111111111111111\r\nhttps://www.tiktok.com/@abc/video/7622222222222222222\n\nClip 3: https://vt.tiktok.com/ZSgood1/\n")
+            ->set('mountedActions.0.data.videos.0.ads_code', "#CODEONE111111111111111111=\n\n#CODETHREE3333333333333333=");
+
+        $rows = array_values($page->get('mountedActions.0.data.videos'));
+        $this->assertSame([
+            ['url' => 'https://www.tiktok.com/@abc/video/7611111111111111111', 'ads_code' => '#CODEONE111111111111111111='],
+            ['url' => 'https://www.tiktok.com/@abc/video/7622222222222222222', 'ads_code' => null],
+            ['url' => 'https://vt.tiktok.com/ZSgood1/', 'ads_code' => '#CODETHREE3333333333333333='],
+        ], $rows);
+        $this->assertSame(today()->addDays(Video::PAYMENT_DUE_DAYS)->toDateString(), $page->get('mountedActions.0.data.payment_due_at'));
+
+        $page->callMountedAction()->assertHasNoActionErrors()->assertNotified('Đã thêm 3 video');
+        $this->assertSame('#CODEONE111111111111111111=', Video::where('video_key', '7611111111111111111')->value('ads_code'));
+        $this->assertNull(Video::where('video_key', '7622222222222222222')->value('ads_code'));
+        $this->assertSame('#CODETHREE3333333333333333=', Video::where('video_key', '7111111111111111111')->value('ads_code'));
+    }
+
+    public function test_two_sheet_columns_fill_link_and_ads_code_and_a_list_starts_at_the_row_it_was_pasted_into(): void
+    {
+        $rows = AddVideos::spreadPastedList(
+            ['a' => ['url' => 'https://www.tiktok.com/@a/video/1', 'ads_code' => null], 'b' => ['url' => '', 'ads_code' => null]],
+            'b',
+            'url',
+            "https://www.tiktok.com/@a/video/2\t#CODE2=\nhttps://www.tiktok.com/@a/video/3\t\n",
+        );
+
+        $this->assertSame(['a', 'b'], array_slice(array_keys($rows), 0, 2));
+        $this->assertSame([
+            ['url' => 'https://www.tiktok.com/@a/video/1', 'ads_code' => null],
+            ['url' => 'https://www.tiktok.com/@a/video/2', 'ads_code' => '#CODE2='],
+            ['url' => 'https://www.tiktok.com/@a/video/3', 'ads_code' => null],
+        ], array_values($rows));
     }
 
     public function test_booking_choices_show_the_koc_and_month_without_the_booking_code(): void
