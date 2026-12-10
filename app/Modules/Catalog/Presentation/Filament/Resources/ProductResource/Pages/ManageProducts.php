@@ -10,10 +10,10 @@ class ManageProducts extends ManageRecords
 {
     protected static string $resource = ProductResource::class;
 
-    protected ?string $subheading = null;
+    protected ?string $subheading = 'Danh mục sản phẩm dùng cho mọi ô chọn trên web. Sản phẩm mới thêm ở đây là nhân viên chọn được ngay; sản phẩm ngừng book thì tắt "Đang book", không xóa.';
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Thêm sản phẩm')->modalHeading('Thêm sản phẩm')->slideOver()];
+        return [CreateAction::make()->label('Thêm sản phẩm')->modalHeading('Thêm sản phẩm')];
     }
 }

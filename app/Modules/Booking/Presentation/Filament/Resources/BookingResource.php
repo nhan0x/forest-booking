@@ -70,40 +70,40 @@ class BookingResource extends Resource
         }
 
         return $schema->components([
-            Section::make()->schema([
+            Section::make('Thông tin chính')->schema([
                 Select::make('creator_id')->label('KOC')->required()->live()->searchable()
-                    ->placeholder('Tìm ID TikTok hoặc tên')
                     ->getSearchResultsUsing(fn (string $search) => Creator::where('tiktok_id', 'like', '%'.ltrim($search, '@').'%')->orWhere('name', 'like', '%'.$search.'%')->orderBy('tiktok_id')->limit(30)->get()->mapWithKeys(fn (Creator $c) => [$c->id => static::creatorLabel($c)]))
                     ->getOptionLabelUsing(fn ($value) => ($c = Creator::find($value)) ? static::creatorLabel($c) : null)
                     ->createOptionForm([
-                        TextInput::make('tiktok_id')->label('ID TikTok')->required()->maxLength(255)->regex('/^@?[a-zA-Z0-9._]+$/')->placeholder('linhan.review')
+                        TextInput::make('tiktok_id')->label('ID TikTok')->required()->maxLength(255)->regex('/^@?[a-zA-Z0-9._]+$/')->helperText('VD: linhan.review (có hoặc không có @).')
                             ->rule(fn () => function (string $attribute, $value, \Closure $fail): void {
                                 if (Creator::where('tiktok_id', strtolower(ltrim((string) $value, '@')))->exists()) {
-                                    $fail('KOC này đã có trong danh bạ.');
+                                    $fail('KOC này đã có trong danh bạ, hãy gõ ID vào ô tìm kiếm để chọn.');
                                 }
                             }),
                         TextInput::make('name')->label('Tên KOC')->required()->maxLength(255),
-                        Textarea::make('contact')->label('SĐT & địa chỉ')->rows(2),
+                        Textarea::make('contact')->label('SĐT và địa chỉ nhận mẫu')->rows(3),
                     ])
                     ->createOptionModalHeading('Thêm KOC mới')
                     ->createOptionUsing(fn (array $data) => Creator::create([...$data, 'tiktok_id' => strtolower(ltrim($data['tiktok_id'], '@')), 'created_by' => auth()->id(), 'owner_id' => auth()->id()])->getKey())
-                    ->helperText(fn (Get $get, ?Booking $record) => implode(' ', static::conflictWarnings($get, $record)) ?: app(RebookBooking::class)->history($get('creator_id') ? (int) $get('creator_id') : null, $record?->id)),
-                Checkbox::make('acknowledge_conflict')->label('Xác nhận vẫn book')->visible(fn (Get $get, ?Booking $record) => static::conflictWarnings($get, $record) !== [])->dehydrated()->columnSpanFull(),
-                Select::make('owner_id')->label('Phụ trách')->options(fn () => User::bookingOwners()->pluck('name', 'id'))->default(fn () => auth()->id())->required()->live()->visible(fn () => auth()->user()->role !== 'staff'),
-                TextInput::make('cooperation_month')->label('Tháng')->type('month')->required()->live(onBlur: true)
+                    ->helperText(fn (Get $get, ?Booking $record) => implode(' ', static::conflictWarnings($get, $record)) ?: (app(RebookBooking::class)->history($get('creator_id') ? (int) $get('creator_id') : null, $record?->id) ?? 'Gõ ID TikTok để tìm. KOC mới: bấm dấu + bên cạnh.')),
+                Checkbox::make('acknowledge_conflict')->label('Đã trao đổi với người đang book / quản lý, vẫn book')->visible(fn (Get $get, ?Booking $record) => static::conflictWarnings($get, $record) !== [])->dehydrated()->columnSpanFull(),
+                Select::make('owner_id')->label('Người phụ trách')->options(fn () => User::bookingOwners()->pluck('name', 'id'))->default(fn () => auth()->id())->required()->live()->visible(fn () => auth()->user()->role !== 'staff')
+                    ->helperText('Mặc định là bạn. Quản lý tự book KOC của nhân viên khác thì KOC chuyển sang quản lý phụ trách.'),
+                TextInput::make('cooperation_month')->label('Tháng hợp tác')->type('month')->required()->live(onBlur: true)
                     ->default(fn () => today()->format('Y-m'))->formatStateUsing(fn ($state) => $state ? Carbon::parse($state)->format('Y-m') : null),
-                MoneyInput::make('fee')->label('Phí')->placeholder('0 = freecast')->required(fn (?Booking $record) => $record === null || $record->fee !== null),
-                Select::make('fee_type')->label('Cách tính')->options(['batch' => 'Cả đợt', 'clip' => 'Mỗi clip'])->required(),
-                TextInput::make('promised_clips')->label('Số clip')->integer()->minValue(1)->required(),
-                Select::make('sample_products')->label('Sản phẩm')->multiple()->options(fn (?Booking $record) => Product::options($record?->sample_products ?? []))->required(),
+                MoneyInput::make('fee')->label('Phí đã thỏa thuận')->required(fn (?Booking $record) => $record === null || $record->fee !== null)->helperText('Nhập 0 nếu freecast.'),
+                Select::make('fee_type')->label('Phí tính theo')->options(['batch' => 'Cả đợt', 'clip' => 'Mỗi clip'])->required(),
+                TextInput::make('promised_clips')->label('Số clip đã hẹn')->integer()->minValue(1)->required(),
+                Select::make('sample_products')->label('Sản phẩm gửi mẫu')->multiple()->options(fn (?Booking $record) => Product::options($record?->sample_products ?? []))->required(),
                 Select::make('sample_status')->label('Gửi mẫu')->options(['pending' => 'Chưa gửi', 'sent' => 'Đã gửi'])->default('pending')->required()->live(),
-                DatePicker::make('sent_at')->label('Ngày gửi')->default(today())->visible(fn (Get $get) => $get('sample_status') === 'sent'),
-                DatePicker::make('air_deadline')->label('Hạn air')->placeholder('Mặc định +'.BookingStage::DEFAULT_AIR_DAYS.' ngày')->visible(fn (Get $get) => $get('sample_status') === 'sent'),
+                DatePicker::make('sent_at')->label('Ngày gửi mẫu')->default(today())->visible(fn (Get $get) => $get('sample_status') === 'sent'),
+                DatePicker::make('air_deadline')->label('Hạn air clip')->visible(fn (Get $get) => $get('sample_status') === 'sent')->helperText('Để trống: tự đặt '.BookingStage::DEFAULT_AIR_DAYS.' ngày sau ngày gửi mẫu.'),
             ])->columns(2),
-            Section::make('Ghi chú & trạng thái')->schema([
+            Section::make('Khác')->schema([
                 Textarea::make('notes')->label('Ghi chú')->rows(2)->columnSpanFull(),
-                Toggle::make('awaiting_demo')->label('Chờ duyệt demo')->inline(false)->visibleOn('edit'),
-                Select::make('status')->label('Trạng thái')->options(['active' => 'Đang chạy', 'cancelled' => 'Đã hủy'])->required()->visibleOn('edit'),
+                Toggle::make('awaiting_demo')->label('KOC đang làm / chờ duyệt demo')->inline(false)->visibleOn('edit'),
+                Select::make('status')->label('Trạng thái đợt')->options(['active' => 'Đang hợp tác', 'cancelled' => 'Đã hủy'])->required()->visibleOn('edit'),
             ])->columns(2)->collapsible()->collapsed(fn (string $operation) => $operation === 'create'),
         ])->columns(1);
     }
@@ -287,20 +287,22 @@ class BookingResource extends Resource
             SelectFilter::make('stage')->label('Bước')->options(BookingStage::options())->multiple()->visible(fn () => ! static::isSampleOwner()),
         ])->filtersTriggerAction(fn (Action $action) => $action->button()->label('Lọc'))
             ->recordActions([
-                Action::make('addVideos')->label('+ Video')->icon('heroicon-m-plus')->button()->size('xs')->color('gray')->slideOver()
+                Action::make('addVideos')->label('Thêm video')->icon('heroicon-o-plus')->button()->size('sm')->color('primary')
                     ->visible(fn (Booking $r) => $r->status === 'active' && Gate::allows('update', $r))
                     ->modalHeading(fn (Booking $r) => 'Thêm video · @'.$r->creator->tiktok_id)
-                    ->modalDescription('Mỗi link một dòng.')
+                    ->modalDescription(fn () => static::isSampleOwner()
+                        ? 'Dán một hoặc nhiều link video TikTok (mỗi link một dòng). Nếu có mã Spark Ads, dán kèm theo thứ tự tương ứng.'
+                        : 'Dán một hoặc nhiều link, mỗi link một dòng. Link rút gọn vt.tiktok.com tự được mở để lấy ID.')
                     ->schema(fn () => static::isSampleOwner() ? [
                         Textarea::make('links')->label('Link video')->rows(3)->required()->placeholder("https://www.tiktok.com/@koc/video/...\nhttps://vt.tiktok.com/..."),
-                        Textarea::make('ads_code')->label('Mã Spark Ads')->rows(2)->placeholder('#abc...='),
-                        Select::make('product_id')->label('Sản phẩm')->options(fn () => SampleBrandWorkspace::productOptions())->default(fn (Booking $record) => $record->sample_products[0] ?? null)->required(),
-                        DatePicker::make('published_at')->label('Ngày đăng')->maxDate(today()),
+                        Textarea::make('ads_code')->label('Mã Spark Ads (nếu có)')->rows(2)->placeholder('#abc...= (dán nhiều mã cách nhau bằng dấu cách hoặc xuống dòng)'),
+                        Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => SampleBrandWorkspace::productOptions())->default(fn (Booking $record) => $record->sample_products[0] ?? null)->required(),
+                        DatePicker::make('published_at')->label('Ngày đăng (không bắt buộc)')->maxDate(today()),
                     ] : [
                         Textarea::make('links')->label('Link video')->rows(4)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
-                        Select::make('product_id')->label('Sản phẩm')->options(fn () => Product::options())->default(fn (Booking $record) => $record->sample_products[0] ?? null)->required(),
+                        Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => Product::options())->default(fn (Booking $record) => $record->sample_products[0] ?? null)->required(),
                         DatePicker::make('published_at')->label('Ngày đăng')->default(today())->maxDate(today())->required(),
-                        TextInput::make('ads_code')->label('Mã ads'),
+                        TextInput::make('ads_code')->label('Mã ads (nếu có)'),
                     ])
                     ->action(function (Booking $record, array $data): void {
                         $result = app(BulkAddVideos::class)->handle([...$data, 'booking_id' => $record->id]);
@@ -309,38 +311,38 @@ class BookingResource extends Resource
                             ->{$result['failed'] ? 'warning' : 'success'}()->persistent((bool) $result['failed'])->send();
                     }),
                 ActionGroup::make([
-                    ViewAction::make()->label('Chi tiết')->slideOver()->schema(fn () => static::isSampleOwner() ? [
-                        Section::make('Thông tin hàng mẫu')->schema([
+                    ViewAction::make()->label('Chi tiết')->schema(fn () => static::isSampleOwner() ? [
+                        Section::make('Thông tin hàng mẫu (theo Sheet)')->schema([
                             TextEntry::make('sample_brand')->label('Brand')->state(fn (Booking $r) => SampleBrandWorkspace::brandOf($r))->badge()->color(fn (string $state) => $state === SampleBrandWorkspace::BRAND_YONEYA ? 'info' : 'success'),
-                            TextEntry::make('creator.tiktok_id')->label('TikTok')->formatStateUsing(fn ($state) => '@'.$state)->url(fn (Booking $r) => 'https://www.tiktok.com/@'.$r->creator->tiktok_id)->openUrlInNewTab()->color('primary'),
+                            TextEntry::make('creator.tiktok_id')->label('Tài khoản TikTok')->formatStateUsing(fn ($state) => '@'.$state)->url(fn (Booking $r) => 'https://www.tiktok.com/@'.$r->creator->tiktok_id)->openUrlInNewTab()->color('primary'),
                             TextEntry::make('cooperation_month')->label('Tháng')->date('m/Y'),
-                            TextEntry::make('sent_at')->label('Ngày duyệt')->date('d/m/Y')->placeholder('—'),
-                            TextEntry::make('sample_followers')->label('Follower')->placeholder('—'),
-                            TextEntry::make('sample_revenue_30d')->label('GMV 30d')->placeholder('—'),
-                            TextEntry::make('sample_product_code')->label('ID SP')->placeholder('—')->copyable()->copyMessage('Đã chép ID sản phẩm'),
+                            TextEntry::make('sent_at')->label('Ngày duyệt mẫu')->date('d/m/Y')->placeholder('—'),
+                            TextEntry::make('sample_followers')->label('Người theo dõi')->placeholder('—'),
+                            TextEntry::make('sample_revenue_30d')->label('Doanh thu 30d')->placeholder('—'),
+                            TextEntry::make('sample_product_code')->label('ID Sản phẩm')->placeholder('—')->copyable()->copyMessage('Đã chép ID sản phẩm'),
                             TextEntry::make('sample_product_names')->label('Sản phẩm')->state(fn (Booking $r) => implode(', ', SampleBrandWorkspace::productNamesOf($r)) ?: '—'),
-                            TextEntry::make('sample_requested_item')->label('Mẫu yêu cầu')->placeholder('—'),
-                            TextEntry::make('sample_order_status')->label('Đơn hàng')->placeholder('—'),
-                            TextEntry::make('sample_tracking_status')->label('Tracking')->placeholder('Chưa có video'),
-                            TextEntry::make('sample_live_count')->label('Live'),
+                            TextEntry::make('sample_requested_item')->label('Mẫu KOC yêu cầu')->placeholder('—'),
+                            TextEntry::make('sample_order_status')->label('Trạng thái đơn')->placeholder('—'),
+                            TextEntry::make('sample_tracking_status')->label('Trạng thái Tracking')->placeholder('Chưa có video'),
+                            TextEntry::make('sample_live_count')->label('Số lượng Live'),
                             TextEntry::make('notes')->label('Ghi chú')->placeholder('—')->columnSpanFull(),
                         ])->columns(3),
-                        RepeatableEntry::make('videos')->label('Video & Spark Ads')->schema([
-                            TextEntry::make('product.label')->label('Sản phẩm')->placeholder('—'),
-                            TextEntry::make('url')->label('Link')->url(fn ($record) => $record->url)->openUrlInNewTab()->limit(45)->color('primary'),
-                            TextEntry::make('ads_code')->label('Spark Ads')->placeholder('Thiếu mã')->copyable()->copyMessage('Đã chép mã Spark Ads'),
+                        RepeatableEntry::make('videos')->label('Video & Mã Spark Ads')->schema([
+                            TextEntry::make('product.label')->label('Sản phẩm')->placeholder('Chưa rõ'),
+                            TextEntry::make('url')->label('Link video')->url(fn ($record) => $record->url)->openUrlInNewTab()->limit(45)->color('primary'),
+                            TextEntry::make('ads_code')->label('Mã Spark Ads')->placeholder('Thiếu mã Spark')->copyable()->copyMessage('Đã chép mã Spark Ads'),
                         ])->columns(3),
                     ] : [
-                        Section::make('Tóm tắt')->schema([TextEntry::make('code')->label('Mã đợt'), TextEntry::make('creator.tiktok_id')->label('TikTok'), TextEntry::make('progress')->label('Tiến độ'), TextEntry::make('due')->label('Phí')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('—'), TextEntry::make('paid')->label('Đã trả')->formatStateUsing(fn ($state) => Money::format($state)), TextEntry::make('balance')->label('Còn nợ')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('—')])->columns(3),
-                        RepeatableEntry::make('videos')->label('Video')->schema([TextEntry::make('product.label')->label('Sản phẩm')->placeholder('—'), TextEntry::make('published_at')->label('Ngày đăng')->date('d/m/Y'), TextEntry::make('url')->label('Link')->url(fn ($record) => $record->url)->openUrlInNewTab()->limit(45), TextEntry::make('ads_code')->label('Mã ads')->placeholder('—')])->columns(2),
-                        RepeatableEntry::make('payments')->label('Thanh toán')->schema([TextEntry::make('paid_at')->label('Ngày trả')->date('d/m/Y'), TextEntry::make('amount')->label('Số tiền')->formatStateUsing(fn ($state) => Money::format($state)), TextEntry::make('reference')->label('Mã GD')])->columns(3),
+                        Section::make('Tổng quan đợt')->schema([TextEntry::make('code')->label('Mã đợt'), TextEntry::make('creator.tiktok_id')->label('ID TikTok'), TextEntry::make('progress')->label('Tiến độ'), TextEntry::make('due')->label('Phí ghi nhận')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('Chưa rõ'), TextEntry::make('paid')->label('Đã trả')->formatStateUsing(fn ($state) => Money::format($state)), TextEntry::make('balance')->label('Còn thiếu')->formatStateUsing(fn ($state) => Money::format($state))->placeholder('Chưa rõ')])->columns(3),
+                        RepeatableEntry::make('videos')->label('Các video của đợt')->schema([TextEntry::make('product.label')->label('Sản phẩm')->placeholder('Chưa rõ'), TextEntry::make('published_at')->label('Ngày đăng')->date('d/m/Y'), TextEntry::make('url')->label('Link')->url(fn ($record) => $record->url)->openUrlInNewTab()->limit(45), TextEntry::make('ads_code')->label('Mã ads')->placeholder('Cần xin mã')])->columns(2),
+                        RepeatableEntry::make('payments')->label('Lịch sử thanh toán')->schema([TextEntry::make('paid_at')->label('Ngày trả')->date('d/m/Y'), TextEntry::make('amount')->label('Số tiền')->formatStateUsing(fn ($state) => Money::format($state)), TextEntry::make('reference')->label('Mã giao dịch')])->columns(3),
                     ]),
-                    Action::make('rebook')->label('Book lại')->icon('heroicon-o-arrow-path')
+                    Action::make('rebook')->label('Book lại KOC này')->icon('heroicon-o-arrow-path')
                         ->visible(fn () => Gate::allows('create', Booking::class))
                         ->url(fn (Booking $r) => static::getUrl(parameters: ['action' => 'create', 'actionArguments' => ['from' => $r->id]])),
-                    EditAction::make()->label('Sửa')->slideOver()->using(fn (Booking $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data, $record))),
-                ])->tooltip('Thao tác'),
-            ])->recordAction('view')->recordClasses(fn (Booking $record) => $record->is_overdue ? 'forest-overdue-row' : ($record->needs_reminder && ! static::isSampleOwner() ? 'forest-reminder-row' : null))->defaultSort('id', 'desc')->poll('60s')->emptyStateHeading('Chưa có đợt hợp tác');
+                    EditAction::make()->label('Sửa')->using(fn (Booking $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data, $record))),
+                ])->tooltip('Xem / sửa'),
+            ])->recordAction('view')->recordClasses(fn (Booking $record) => $record->is_overdue ? 'forest-overdue-row' : ($record->needs_reminder && ! static::isSampleOwner() ? 'forest-reminder-row' : null))->defaultSort('id', 'desc')->poll('60s')->emptyStateHeading('Chưa có đợt hợp tác')->striped();
     }
 
     /**

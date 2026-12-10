@@ -10,16 +10,13 @@ class SidebarTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_top_navigation_renders_consolidated_hubs_and_sub_tabs(): void
+    public function test_desktop_sidebar_is_kept_collapsed_to_icons_and_cannot_be_expanded(): void
     {
         $this->actingAs(User::factory()->create(['role' => 'manager']));
 
         $this->get('/admin/overview')->assertOk()
-            ->assertSee('Trang chủ')
-            ->assertSee('Booking')
-            ->assertSee('Tài chính')
-            ->assertSee('Cài đặt')
-            ->assertSee('v-hub-nav', false)
+            ->assertSee('filament:sidebar:desktop_open', false)
             ->assertSee('/css/forest.css', false);
+        $this->assertStringContainsString('.fi-topbar-open-collapse-sidebar-btn', file_get_contents(public_path('css/forest.css')));
     }
 }

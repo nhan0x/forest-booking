@@ -27,10 +27,10 @@ class ManageBookings extends ManageRecords
         if (SampleBrandWorkspace::isOwner(auth()->user())) {
             $time = (string) config('sample_sheets.schedule_time', '22:00');
 
-            return "Forest Hair & Yoneya · Đồng bộ {$time}";
+            return "Forest Hair & Yoneya · Tự đồng bộ lúc {$time} mỗi tối.";
         }
 
-        return null;
+        return 'Mỗi dòng là một đợt hợp tác với một KOC. Bấm vào dòng để xem chi tiết, "Thêm video" khi KOC đã đăng clip.';
     }
 
     protected function getHeaderActions(): array
@@ -79,7 +79,6 @@ class ManageBookings extends ManageRecords
         }
 
         $actions[] = CreateAction::make()
-            ->slideOver()
             ->label(fn () => SampleBrandWorkspace::isOwner(auth()->user()) ? 'Thêm hàng mẫu' : 'Thêm hợp tác')
             ->modalHeading(function (array $arguments): string {
                 if (filled($arguments['from'] ?? $arguments['creator'] ?? null)) {

@@ -47,12 +47,12 @@ class Tasks extends Page
 
     public function getTitle(): string
     {
-        return 'Việc cần làm';
+        return 'Việc cần làm hôm nay';
     }
 
     public function getSubheading(): ?string
     {
-        return null;
+        return 'Tự tính từ dữ liệu: hạn air, ngày gửi mẫu, video và thanh toán. Xử lý xong, việc tự biến mất.';
     }
 
     protected function getViewData(): array

@@ -13,13 +13,8 @@ class ManagePayments extends ManageRecords
 {
     protected static string $resource = PaymentResource::class;
 
-    public function getSubheading(): ?string
-    {
-        return null;
-    }
-
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Ghi nhận')->modalHeading('Ghi hoàn tiền / chi trực tiếp')->slideOver()->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RecordPayment::class)->handle($data)))];
+        return [CreateAction::make()->label('Ghi hoàn tiền / chi trực tiếp')->modalHeading('Ghi hoàn tiền / chi trực tiếp')->using(fn (array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RecordPayment::class)->handle($data)))];
     }
 }

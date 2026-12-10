@@ -1,77 +1,27 @@
 <x-filament-panels::page>
-@php
- $activeGroups = collect($tasks['groups'])->filter(fn ($g) => $g['total'] > 0)->values();
- $totalTasks = $activeGroups->sum('total');
-@endphp
-<div class="f-page" wire:poll.60s>
-
- <div class="f-head">
-  <div class="f-head-title">
-   <span class="f-head-meta">{{ now()->format('d/m/Y') }} · <b>{{ $totalTasks }}</b> việc cần làm</span>
-  </div>
-  @if(auth()->user()->role !== 'staff')
-  <div class="f-controls">
-   <select class="f-input" aria-label="Lọc nhân viên" wire:model.live="owner">
-    <option value="">Tất cả nhân viên</option>
-    @foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->name }}</option>@endforeach
-   </select>
-  </div>
+<div class="forest-dashboard" wire:poll.30s>
+ <div class="forest-toolbar">
+  <div class="forest-demo"><span class="forest-dot"></span> {{ now()->format('d/m/Y') }} <span class="forest-muted">· {{ collect($tasks['groups'])->sum('total') }} việc</span></div>
+  @if(auth()->user()->role!=='staff')
+  <div class="forest-filters"><label>Phụ trách <select aria-label="Lọc nhân viên" wire:model.live="owner"><option value="">Toàn bộ nhân viên</option>@foreach($employees as $employee)<option value="{{ $employee->id }}">{{ $employee->name }}</option>@endforeach</select></label></div>
   @endif
  </div>
-
  @if($tasks['review'])
- <a class="f-strip" href="{{ \App\Modules\Booking\Presentation\Filament\Resources\BookingReviewResource::getUrl() }}" style="text-decoration:none">
-  <span><b>{{ number_format($tasks['review'], 0, ',', '.') }}</b> dòng Sheet cần đối chiếu</span>
-  <span class="f-link">Mở ›</span>
- </a>
+ <a class="forest-card forest-task" href="{{ \App\Modules\Booking\Presentation\Filament\Resources\BookingReviewResource::getUrl() }}"><span class="forest-task-icon gray">≡</span><div><b>Dữ liệu từ Sheet cần đối chiếu</b><p>Số đợt và dòng chưa ghép đợt còn tiền, số clip cam kết hoặc video chưa rõ</p></div><strong>{{ number_format($tasks['review'],0,',','.') }}</strong><span>›</span></a>
  @endif
-
- <div class="f-task-pills">
+ <div class="forest-task-grid">
   @foreach($tasks['groups'] as $group)
-  <a href="{{ $group['total'] ? '#task-'.$group['key'] : '#' }}" class="f-task-pill {{ $group['total'] ? 'is-'.$group['tone'] : '' }}" @if(!$group['total']) style="opacity:.5;pointer-events:none" @endif>
-   <span>{{ $group['title'] }}</span>
-   <b>{{ $group['total'] }}</b>
-  </a>
-  @endforeach
- </div>
-
- @if($activeGroups->isNotEmpty())
- <div class="f-task-grid">
-  @foreach($activeGroups as $group)
-  <section id="task-{{ $group['key'] }}" class="f-card" data-group="{{ $group['key'] }}">
-   <div class="f-card-head">
-    <h2>{{ $group['title'] }}</h2>
-    <span class="f-task-badge is-{{ $group['tone'] }}">{{ $group['total'] }}</span>
-   </div>
-   <div>
-    @foreach($group['items'] as $item)
-    @php($url = in_array($group['key'], ['missing_ads', 'payment_overdue', 'payment_due_soon'], true)
-        ? \App\Modules\Content\Presentation\Filament\Resources\VideoResource::getUrl(parameters: ['search' => $item['code']])
-        : \App\Modules\Booking\Presentation\Filament\Resources\BookingResource::getUrl(parameters: ['search' => $item['code']]))
-    <a href="{{ $url }}" class="f-task-row">
-     <div class="f-task-row-main">
-      <div class="f-task-row-title">{{ $item['koc'] }}@if(auth()->user()->role !== 'staff')<span class="f-muted" style="font-weight:400"> · {{ $item['owner'] }}</span>@endif</div>
-      <div class="f-task-row-sub">{{ $item['detail'] }}</div>
-     </div>
-     <div class="f-task-row-right">
-      <code>{{ $item['code'] }}</code>
-      <span>›</span>
-     </div>
-    </a>
-    @endforeach
-   </div>
-   @if($group['total'] > count($group['items']))
-   <div class="f-foot-note">Hiện {{ count($group['items']) }}/{{ $group['total'] }}</div>
-   @endif
+  <section class="forest-card forest-task-group" data-group="{{ $group['key'] }}">
+   <div class="forest-card-heading"><div class="forest-task-title"><span class="forest-task-icon {{ $group['tone'] }}">{{ $group['icon'] }}</span><div><h2>{{ $group['title'] }}</h2><p>{{ $group['hint'] }}</p></div></div><span class="forest-number {{ $group['total'] ? 'is-'.$group['tone'] : '' }}">{{ $group['total'] }}</span></div>
+   @forelse($group['items'] as $item)
+   @php($url = $group['key']==='missing_ads' ? \App\Modules\Content\Presentation\Filament\Resources\VideoResource::getUrl(parameters: ['search'=>$item['code']]) : \App\Modules\Booking\Presentation\Filament\Resources\BookingResource::getUrl(parameters: ['search'=>$item['code']]))
+   <a href="{{ $url }}" class="forest-task-row"><div><b>{{ $item['koc'] }}</b>@if(auth()->user()->role!=='staff')<span class="forest-muted"> · {{ $item['owner'] }}</span>@endif<p>{{ $item['detail'] }}</p></div><code>{{ $item['code'] }}</code><span>›</span></a>
+   @empty
+   <div class="forest-task-empty">Không có việc nào.</div>
+   @endforelse
+   @if($group['total'] > count($group['items']))<div class="forest-attention-note">Đang hiện {{ count($group['items']) }}/{{ $group['total'] }}. Lọc thêm trong Hợp tác.</div>@endif
   </section>
   @endforeach
  </div>
- @else
- <div class="f-clear-state">
-  <b>Hôm nay đã xong hết</b>
-  Không có việc nào cần xử lý.
- </div>
- @endif
-
 </div>
 </x-filament-panels::page>

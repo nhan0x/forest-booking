@@ -37,12 +37,9 @@ class RolePermissionsTest extends TestCase
                 ? $response->assertOk()
                 : $response->assertForbidden();
         }
-        $navHtml = '';
-        foreach ($allowed as $page) {
-            $navHtml .= $this->get('/admin/'.$page)->getContent();
-        }
         foreach (self::PAGES as $page) {
-            $this->assertSame(in_array($page, $allowed, true), str_contains($navHtml, 'href="'.url('/admin/'.$page).'"'), "{$role} menu link for {$page}");
+            $menu = $this->get('/admin/'.$allowed[0])->getContent();
+            $this->assertSame(in_array($page, $allowed, true), str_contains($menu, 'href="'.url('/admin/'.$page).'"'), "{$role} menu link for {$page}");
         }
     }
 

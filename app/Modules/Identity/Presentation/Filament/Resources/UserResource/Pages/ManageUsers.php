@@ -10,10 +10,10 @@ class ManageUsers extends ManageRecords
 {
     protected static string $resource = UserResource::class;
 
-    protected ?string $subheading = null;
+    protected ?string $subheading = 'Tạo tài khoản, phân quyền và khóa truy cập. Tài khoản đang đăng nhập không thể tự sửa tại đây.';
 
     protected function getHeaderActions(): array
     {
-        return [CreateAction::make()->label('Thêm tài khoản')->modalHeading('Thêm tài khoản')->slideOver()];
+        return [CreateAction::make()->label('Thêm tài khoản')->modalHeading('Thêm tài khoản')];
     }
 }

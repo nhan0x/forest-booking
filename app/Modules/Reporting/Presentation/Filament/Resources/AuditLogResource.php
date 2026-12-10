@@ -18,11 +18,11 @@ class AuditLogResource extends Resource
 
     protected static ?string $slug = 'audit-logs';
 
-    protected static ?string $navigationLabel = 'Nhật ký';
+    protected static ?string $navigationLabel = 'Nhật ký thay đổi';
 
     protected static ?string $modelLabel = 'nhật ký';
 
-    protected static ?string $pluralModelLabel = 'Nhật ký';
+    protected static ?string $pluralModelLabel = 'Nhật ký thay đổi';
 
     protected static bool $hasTitleCaseModelLabel = false;
 

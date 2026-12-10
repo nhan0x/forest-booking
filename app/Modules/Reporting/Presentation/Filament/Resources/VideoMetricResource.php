@@ -55,7 +55,7 @@ class VideoMetricResource extends Resource
             SelectFilter::make('owner')->label('Nhân viên')->options(fn () => User::bookingOwners()->pluck('name', 'id'))
                 ->query(fn (Builder $query, array $data) => $query->when($data['value'] ?? null, fn ($q, $v) => $q->whereHas('video.booking', fn ($b) => $b->where('owner_id', $v))))
                 ->visible(fn () => auth()->user()->role !== 'staff'),
-        ])->defaultSort('gmv', 'desc')->emptyStateHeading('Chưa có dữ liệu GMV');
+        ])->defaultSort('gmv', 'desc')->striped()->emptyStateHeading('Chưa có dữ liệu GMV')->emptyStateDescription('Bấm "Tải file GMV" và chọn file xuất từ Seller Center.');
     }
 
     public static function getEloquentQuery(): Builder
