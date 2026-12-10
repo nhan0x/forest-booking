@@ -43,7 +43,7 @@ class SampleBrandWorkspaceTest extends TestCase
         $this->assertStringEndsWith('/admin/bookings', filament()->getHomeUrl() ?? '');
 
         $this->actingAs($otherStaff);
-        $this->assertStringEndsWith('/admin/tasks', filament()->getHomeUrl() ?? '');
+        $this->assertStringEndsWith('/admin/bookings', filament()->getHomeUrl() ?? '');
 
         $this->actingAs($manager);
         $this->assertStringEndsWith('/admin/overview', filament()->getHomeUrl() ?? '');

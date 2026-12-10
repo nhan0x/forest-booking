@@ -29,7 +29,6 @@ Dữ liệu giả lập nằm trong `database/seeders/data/mock-booking.json`. K
 - Chi phí & hiệu quả: phí, đã trả, còn nợ, GMV, số món, ROAS, phí/món theo KOC, nhân viên, tháng, thương hiệu hoặc sản phẩm (sản phẩm: phí chia đều theo clip, là ước tính). Xuất Excel.
 - Tổng quan: lọc tháng và nhân viên; đếm KOC duy nhất, clip theo tháng đăng; đợt và dư nợ theo nhóm tháng hợp tác. Các khoản chưa rõ phí được tách khỏi tổng tiền.
 - Bước tiến độ tự tính cho mỗi đợt: chưa gửi mẫu → đã gửi mẫu → demo → đang air → đủ clip, chờ thanh toán → hoàn tất (đợt nhập từ Sheet chưa rõ thì ghi "Chưa rõ"). Hạn air mặc định 7 ngày sau ngày gửi mẫu, sửa được; quá hạn tô đỏ.
-- Việc cần làm hôm nay: quá hạn, sắp đến hạn, nhắc KOC sau 3 ngày, chưa đặt hạn, demo, chờ thanh toán, chưa rõ phí, xin mã ads. Tự biến mất khi dữ liệu được cập nhật.
 - Chống trùng KOC: khi tạo/sửa đợt, nếu nhân viên khác đang book KOC đó trong ±2 tháng hoặc KOC bị gắn "Không book", phải tích xác nhận; xác nhận được ghi vào ghi chú đợt.
 - Hồ sơ KOC: số đợt, số clip, mức phí, đã trả, nhân viên từng làm, tỷ lệ air đúng hạn, số đợt gửi mẫu > 30 ngày chưa có clip; quản lý gắn nhãn Tin cậy / Không book.
 - Cảnh báo gửi mẫu đủ ba ngày chưa có video, thiếu mã ads, chưa rõ phí.

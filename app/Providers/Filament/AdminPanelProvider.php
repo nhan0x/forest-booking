@@ -2,7 +2,6 @@
 
 namespace App\Providers\Filament;
 
-use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Presentation\Filament\Pages\SampleSheetSyncPage;
 use App\Modules\Booking\Presentation\Filament\Pages\SheetImportPage;
 use App\Modules\Booking\Presentation\Filament\Resources\BookingResource;
@@ -15,7 +14,6 @@ use App\Modules\Identity\Presentation\Filament\Resources\UserResource;
 use App\Modules\Payments\Presentation\Filament\Resources\PaymentResource;
 use App\Modules\Reporting\Presentation\Filament\Pages\CostReportPage;
 use App\Modules\Reporting\Presentation\Filament\Pages\Overview;
-use App\Modules\Reporting\Presentation\Filament\Pages\Tasks;
 use App\Modules\Reporting\Presentation\Filament\Resources\AuditLogResource;
 use App\Modules\Reporting\Presentation\Filament\Resources\VideoMetricResource;
 use Filament\Http\Middleware\Authenticate;
@@ -50,11 +48,11 @@ class AdminPanelProvider extends PanelProvider
             ->darkMode(false)
             ->sidebarWidth('235px')
             ->homeUrl(fn () => match (auth()->user()?->role) {
-                'staff' => SampleBrandWorkspace::isOwner(auth()->user()) ? BookingResource::getUrl() : Tasks::getUrl(),
+                'staff' => BookingResource::getUrl(),
                 'finance' => VideoResource::getUrl(),
                 default => Overview::getUrl(),
             })
-            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=18">'))
+            ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=19">'))
             ->renderHook('panels::head.end', fn () => new HtmlString('<script>try{if(matchMedia("(min-width:1024px)").matches){localStorage.setItem("filament:sidebar:open","false");localStorage.setItem("filament:sidebar:desktop_open","false")}}catch(e){}</script>'))
             ->renderHook('panels::auth.login.form.after', fn () => view('filament.demo-notice'))
             ->renderHook('panels::body.start', fn () => app()->environment('staging') ? new HtmlString('<div class="forest-staging-bar">BẢN THỬ NGHIỆM (STAGING) · Bản sao dữ liệu thật · Mọi thay đổi ở đây không ảnh hưởng web thật</div>') : '')
@@ -83,7 +81,6 @@ class AdminPanelProvider extends PanelProvider
             ->discoverPages(in: app_path('Filament/Pages'), for: 'App\Filament\Pages')
             ->pages([
                 Overview::class,
-                Tasks::class,
                 CostReportPage::class,
                 SheetImportPage::class,
                 SampleSheetSyncPage::class,
