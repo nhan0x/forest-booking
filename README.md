@@ -86,7 +86,7 @@ Sau khi nhập, chạy `./php-local artisan videos:resolve-short-links` để đ
 
 | Nhánh | Địa chỉ | Dữ liệu |
 |---|---|---|
-| `staging` | https://staging.forestbooking.name.vn (có mật khẩu chặn người ngoài) | Dữ liệu giả lập |
+| `staging` | https://staging.forestbooking.name.vn (có mật khẩu chặn người ngoài) | Bản sao dữ liệu thật, chép lại khi cần bằng `scripts/deploy/copy-production-to-staging.sh` (chạy bằng root trên VPS) |
 | `main` | https://forestbooking.name.vn | Dữ liệu thật |
 
 1. Làm tính năng trên máy, đẩy lên nhánh `staging`. GitHub Actions chạy Pint + PHPUnit; đạt thì tự cập nhật staging.
