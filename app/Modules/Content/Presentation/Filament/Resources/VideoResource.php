@@ -109,10 +109,9 @@ class VideoResource extends Resource
                 ->state(fn (Video $r) => SampleBrandWorkspace::brandOf($r->booking))
                 ->badge()
                 ->color(fn (string $state) => $state === SampleBrandWorkspace::BRAND_YONEYA ? 'info' : 'success'),
-            TextColumn::make('booking.code')->label('Đợt hợp tác')->searchable()->visible(! $isSampleOwner),
             TextColumn::make('booking.owner.name')->label('Phụ trách')->visible(! $isSampleOwner),
             TextColumn::make('product.name')->label('Sản phẩm')->badge()->color('info')->description(fn (Video $r) => $r->product?->brand)->placeholder('Chưa rõ'),
-            TextColumn::make('published_at')->label('Ngày đăng')->date('d/m/Y')->placeholder('Chưa rõ ngày')->sortable()->visible(! $isSampleOwner),
+            TextColumn::make('published_at')->label('Ngày đăng')->date('d/m/Y')->placeholder('Chưa rõ ngày')->visible(! $isSampleOwner),
             TextColumn::make('url')->label('Link video')->formatStateUsing(fn () => 'Mở video ↗')->url(fn (Video $r) => $r->url)->openUrlInNewTab()->color('primary'),
             TextColumn::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->limit(22)
                 ->copyable()->copyableState(fn (?string $state): ?string => $state)->copyMessage('Đã chép mã ads')->placeholder($isSampleOwner ? 'Thiếu mã Spark' : 'Cần xin mã'),
@@ -126,7 +125,7 @@ class VideoResource extends Resource
                 ->copyable()->copyableState(fn (?string $state): ?string => $state)->copyMessage('Đã chép thông tin thanh toán')
                 ->placeholder('Chưa nhập')
                 ->visible(! $isSampleOwner),
-            TextColumn::make('payment_due_at')->label('Hạn thanh toán')->date('d/m/Y')->sortable()
+            TextColumn::make('payment_due_at')->label('Hạn thanh toán')->date('d/m/Y')
                 ->placeholder('Chờ mã ads')
                 ->color(fn (Video $r): ?string => match (true) {
                     $r->is_paid => 'success',

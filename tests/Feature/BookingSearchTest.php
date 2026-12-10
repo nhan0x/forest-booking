@@ -47,4 +47,20 @@ class BookingSearchTest extends TestCase
             ->assertCanSeeTableRecords([$video])
             ->assertCanNotSeeTableRecords(Video::whereHas('booking', fn ($b) => $b->where('creator_id', '!=', $video->booking->creator_id))->get());
     }
+
+    public function test_video_list_has_no_booking_code_column_or_date_sorting_but_still_finds_by_code_newest_first(): void
+    {
+        $video = Video::with('booking')->firstOrFail();
+        $page = Livewire::test(ManageVideos::class)
+            ->assertTableColumnDoesNotExist('booking.code')
+            ->assertTableColumnExists('published_at', fn ($column) => ! $column->isSortable())
+            ->assertTableColumnExists('payment_due_at', fn ($column) => ! $column->isSortable());
+        $dates = collect($page->instance()->getTableRecords()->items())->map(fn (Video $v) => $v->published_at?->toDateString())->all();
+        $this->assertGreaterThan(1, count($dates));
+        $this->assertSame(collect($dates)->sortDesc()->values()->all(), $dates, 'Newest videos come first');
+
+        Livewire::test(ManageVideos::class)->searchTable($video->booking->code)
+            ->assertCanSeeTableRecords([$video])
+            ->assertCanNotSeeTableRecords(Video::where('booking_id', '!=', $video->booking_id)->get());
+    }
 }
