@@ -60,13 +60,39 @@ class VideoResource extends Resource
         return $count > 0 ? (string) $count : null;
     }
 
+    /**
+     * Booking choices for the video forms: the KOC and the cooperation month, without the internal booking code.
+     * A KOC booked more than once in the same month gets "đợt 1", "đợt 2"… in the order the bookings were made.
+     *
+     * @param  Builder<Booking>  $bookings
+     * @return array<int, string>
+     */
+    public static function bookingOptions(Builder $bookings): array
+    {
+        $bookings = $bookings->with('creator')->get();
+        $label = fn (Booking $b): string => $b->creator->name.' (@'.$b->creator->tiktok_id.') · tháng '.$b->cooperation_month->format('m/Y');
+
+        $numbers = [];
+        foreach ($bookings->sortBy('id')->groupBy($label) as $sameKocAndMonth) {
+            if ($sameKocAndMonth->count() > 1) {
+                foreach ($sameKocAndMonth->values() as $index => $booking) {
+                    $numbers[$booking->id] = $index + 1;
+                }
+            }
+        }
+
+        return $bookings->mapWithKeys(fn (Booking $b): array => [
+            $b->id => $label($b).(isset($numbers[$b->id]) ? ' · đợt '.$numbers[$b->id] : ''),
+        ])->all();
+    }
+
     public static function form(Schema $schema): Schema
     {
         $isSampleOwner = SampleBrandWorkspace::isOwner(auth()->user());
 
         return $schema->components([
             Select::make('booking_id')->label('Đợt hợp tác')
-                ->options(fn () => Booking::visibleTo(auth()->user())->with('creator')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))
+                ->options(fn () => self::bookingOptions(Booking::visibleTo(auth()->user())))
                 ->searchable()->required()->disabledOn('edit')->dehydrated()->live()
                 ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
                     if ($isSampleOwner || ! $state || filled($get('payee'))) {

@@ -8,6 +8,7 @@ use App\Modules\Booking\Infrastructure\Persistence\BookingSourceRow;
 use App\Modules\Content\Application\BulkAddVideos;
 use App\Modules\Content\Application\ResolveTikTokLink;
 use App\Modules\Content\Infrastructure\Persistence\Video;
+use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource\Pages\ManageVideos;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -66,6 +67,23 @@ class BulkVideoLinksTest extends TestCase
             'links' => 'https://www.tiktok.com/@abc/video/7333333333333333333',
         ])->assertHasNoActionErrors()->assertNotified();
         $this->assertDatabaseHas('videos', ['video_key' => '7333333333333333333', 'booking_id' => $booking->id]);
+    }
+
+    public function test_booking_choices_show_the_koc_and_month_without_the_booking_code(): void
+    {
+        $booking = Booking::with('creator')->where('status', 'active')->firstOrFail();
+        $again = $booking->replicate(['stage']);
+        $again->code = 'FH-TEST-AGAIN';
+        $again->save();
+
+        $options = VideoResource::bookingOptions(Booking::query());
+        $label = $booking->creator->name.' (@'.$booking->creator->tiktok_id.') · tháng '.$booking->cooperation_month->format('m/Y');
+
+        $this->assertSame($label.' · đợt 1', $options[$booking->id]);
+        $this->assertSame($label.' · đợt 2', $options[$again->id]);
+        foreach (Booking::all() as $any) {
+            $this->assertStringNotContainsString($any->code, $options[$any->id]);
+        }
     }
 
     public function test_command_resolves_imported_short_links_and_flags_hidden_duplicates(): void

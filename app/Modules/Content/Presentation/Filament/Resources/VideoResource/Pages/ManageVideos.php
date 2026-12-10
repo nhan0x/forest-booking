@@ -71,7 +71,7 @@ class ManageVideos extends ManageRecords
                 ->modalDescription('Dán mỗi link một dòng. Link rút gọn vt.tiktok.com sẽ tự mở để lấy ID video; link trùng sẽ bị bỏ qua và báo lại.')
                 ->schema([
                     Select::make('booking_id')->label('Đợt hợp tác')
-                        ->options(fn () => Booking::visibleTo(auth()->user())->where('status', 'active')->with('creator')->latest('id')->get()->mapWithKeys(fn ($b) => [$b->id => $b->code.' · @'.$b->creator->tiktok_id.' · '.$b->cooperation_month->format('m/Y')]))
+                        ->options(fn () => VideoResource::bookingOptions(Booking::visibleTo(auth()->user())->where('status', 'active')->latest('id')))
                         ->searchable()->required()->live()
                         ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
                             if ($isSampleOwner || ! $state || filled($get('payee'))) {
