@@ -84,7 +84,7 @@ class ManageVideos extends ManageRecords
                         }),
                     Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => Product::options())->required(),
                     DatePicker::make('published_at')->label('Ngày đăng')->default(today())->required(),
-                    DatePicker::make('payment_due_at')->label('Hạn thanh toán')->visible(! $isSampleOwner)->helperText('Để trống sẽ tự gợi ý +'.Video::PAYMENT_DUE_DAYS.' ngày nếu có mã ads.'),
+                    DatePicker::make('payment_due_at')->label('Hạn thanh toán')->visible(! $isSampleOwner),
                     Textarea::make('ads_code')->label('Mã ads (nếu dùng chung)')->rows(2),
                     Textarea::make('payee')->label('Thông tin thanh toán KOC')->rows(2)->maxLength(2000)->visible(! $isSampleOwner),
                     Textarea::make('links')->label('Các link video')->rows(8)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
