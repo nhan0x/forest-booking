@@ -38,7 +38,7 @@ final class PaymentProofUi
             ->multiple()->maxFiles(Payment::MAX_PROOF_IMAGES)->appendFiles()
             ->panelLayout('grid')
             ->getUploadedFileUsing(fn (string $file, ?Model $record): ?array => self::storedFile($file, $record))
-            ->helperText('Ảnh chụp màn hình giao dịch thành công (JPG, PNG), tối đa '.Payment::MAX_PROOF_IMAGES.' ảnh. Nhân viên phụ trách nhận được ảnh này để gửi KOC.');
+            ->helperText('Ảnh chụp màn hình giao dịch thành công (JPG, PNG), tối đa '.Payment::MAX_PROOF_IMAGES.' ảnh. Nhân viên phụ trách nhận được ảnh này để gửi KOC. Ảnh tự xoá sau '.Payment::PROOF_RETENTION_DAYS.' ngày.');
     }
 
     /**
@@ -77,7 +77,7 @@ final class PaymentProofUi
                 DatePicker::make('paid_at')->label('Ngày chuyển')->maxDate(today())->required(),
                 TextInput::make('reference')->label('Mã giao dịch')->maxLength(255),
                 Textarea::make('notes')->label('Ghi chú')->rows(2)->maxLength(2000),
-                self::upload()->helperText('Thêm hoặc bỏ ảnh chụp màn hình giao dịch, tối đa '.Payment::MAX_PROOF_IMAGES.' ảnh. Ảnh mới được báo cho nhân viên phụ trách.'),
+                self::upload()->helperText('Thêm hoặc bỏ ảnh chụp màn hình giao dịch, tối đa '.Payment::MAX_PROOF_IMAGES.' ảnh. Ảnh mới được báo cho nhân viên phụ trách; ảnh tự xoá sau '.Payment::PROOF_RETENTION_DAYS.' ngày.'),
             ])
             ->modalSubmitActionLabel('Lưu thay đổi')
             ->successNotificationTitle('Đã lưu thay đổi')
@@ -92,7 +92,7 @@ final class PaymentProofUi
         return Action::make('viewProof')->label('Ảnh CK')->icon('heroicon-o-photo')->color('success')
             ->visible(fn (Model $record): bool => $payments($record)->isNotEmpty())
             ->modalHeading('Ảnh chuyển khoản')
-            ->modalDescription('Bấm "Tải về" để lưu ảnh rồi gửi cho KOC.')
+            ->modalDescription('Bấm "Tải về" để lưu ảnh rồi gửi cho KOC. Ảnh tự xoá sau '.Payment::PROOF_RETENTION_DAYS.' ngày kể từ lúc tải lên.')
             ->modalContent(fn (Model $record) => view('filament.payments.proofs', ['payments' => $payments($record)]))
             ->modalSubmitAction(false)
             ->modalCancelActionLabel('Đóng')

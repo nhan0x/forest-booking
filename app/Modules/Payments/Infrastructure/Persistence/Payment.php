@@ -16,6 +16,9 @@ class Payment extends Model
     /** At most this many screenshots per payment: a transfer split over a few banking screens. */
     public const MAX_PROOF_IMAGES = 5;
 
+    /** Screenshots are deleted this many days after upload (payments:prune-proofs, nightly) and never backed up. */
+    public const PROOF_RETENTION_DAYS = 30;
+
     protected $guarded = [];
 
     protected static function booted(): void

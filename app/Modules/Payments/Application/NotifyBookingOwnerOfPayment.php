@@ -36,7 +36,7 @@ final class NotifyBookingOwnerOfPayment
         $body = collect([
             'Ngày chuyển '.$payment->paid_at->format('d/m/Y'),
             $payment->reference ? 'Mã GD: '.$payment->reference : null,
-            $images > 0 ? $images.' ảnh chuyển khoản' : 'Chưa có ảnh chuyển khoản',
+            $images > 0 ? $images.' ảnh chuyển khoản (lưu '.Payment::PROOF_RETENTION_DAYS.' ngày)' : 'Chưa có ảnh chuyển khoản',
             $payment->recorder ? 'Người ghi: '.$payment->recorder->name : null,
         ])->filter()->implode(' · ');
 

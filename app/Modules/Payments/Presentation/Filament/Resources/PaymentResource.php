@@ -52,7 +52,7 @@ class PaymentResource extends Resource
             PaymentProofUi::upload()->columnSpanFull()
                 ->required(fn (Get $get): bool => $get('kind') === 'payment')
                 ->helperText(fn (Get $get): string => $get('kind') === 'payment'
-                    ? 'Ảnh chụp màn hình giao dịch thành công (JPG, PNG), tối đa '.Payment::MAX_PROOF_IMAGES.' ảnh. Nhân viên phụ trách nhận được ảnh này.'
+                    ? 'Ảnh chụp màn hình giao dịch thành công (JPG, PNG), tối đa '.Payment::MAX_PROOF_IMAGES.' ảnh. Nhân viên phụ trách nhận được ảnh này. Ảnh tự xoá sau '.Payment::PROOF_RETENTION_DAYS.' ngày.'
                     : 'Không bắt buộc: ảnh KOC gửi khi hoàn tiền.'),
         ])->columns(2);
     }
@@ -69,7 +69,11 @@ class PaymentResource extends Resource
             TextColumn::make('reference')->label('Mã giao dịch')->searchable(),
             TextColumn::make('proof_count')->label('Ảnh CK')
                 ->state(fn (Payment $r): int => count($r->proofImages()))
-                ->formatStateUsing(fn (int $state): string => $state > 0 ? $state.' ảnh' : 'Chưa có')
+                ->formatStateUsing(fn (int $state, Payment $record): string => match (true) {
+                    $state > 0 => $state.' ảnh',
+                    $record->proof_images === [] => 'Đã tự xoá',
+                    default => 'Chưa có',
+                })
                 ->badge()->color(fn (int $state): string => $state > 0 ? 'success' : 'gray'),
             TextColumn::make('recorder.name')->label('Người ghi nhận'),
         ])->recordActions([
