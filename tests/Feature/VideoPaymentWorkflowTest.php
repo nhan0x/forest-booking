@@ -8,6 +8,8 @@ use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource\Pages\ManageVideos;
 use Filament\Facades\Filament;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -54,6 +56,7 @@ class VideoPaymentWorkflowTest extends TestCase
         $this->assertSame(today()->addDays(7)->toDateString(), $video->payment_due_at?->toDateString());
         $this->assertSame('Nguyễn Văn A · 0123456789 · MB Bank', $video->payee);
 
+        Storage::fake('local');
         $finance = $this->as('finance');
         $this->assertTrue($finance->can('view', $video));
         $this->assertTrue($finance->can('pay', $video));
@@ -66,6 +69,7 @@ class VideoPaymentWorkflowTest extends TestCase
                 'amount' => $video->payable_amount,
                 'paid_at' => today()->toDateString(),
                 'reference' => 'CK-VID-01',
+                'proof_images' => [UploadedFile::fake()->image('ck.png')],
             ])
             ->assertHasNoTableActionErrors();
 

@@ -35,6 +35,7 @@ class AuditLog extends Model
         'product_id' => 'Sản phẩm', 'source_product' => 'Sản phẩm (Sheet)', 'payee' => 'Nhận tiền', 'decision_note' => 'Lý do', 'kind' => 'Loại', 'air_deadline' => 'Hạn air', 'awaiting_demo' => 'Đang làm demo',
         'rating' => 'Đánh giá', 'brand' => 'Thương hiệu', 'sku' => 'SKU', 'sample_cost' => 'Giá vốn mẫu', 'aliases' => 'Tên cũ trong Sheet', 'is_active' => 'Đang book', 'rating_note' => 'Lý do đánh giá', 'source_payment' => 'Thanh toán (Sheet)',
         'removed_warning' => 'Số dòng bỏ cảnh báo lệch tháng', 'backup_file' => 'File sao lưu', 'booking_code' => 'Mã đợt', 'rows' => 'Số dòng nguồn', 'note' => 'Ghi chú', 'payment_due_at' => 'Hạn thanh toán',
+        'proof_images' => 'Ảnh chuyển khoản',
     ];
 
     /** @var array<string, array<string, string>> */
@@ -121,6 +122,11 @@ class AuditLog extends Model
             $ids = is_array($value) ? $value : (json_decode((string) $value, true) ?: []);
 
             return Product::whereIn('id', array_filter($ids, 'is_numeric'))->get()->map->label->implode(', ') ?: '(trống)';
+        }
+        if ($field === 'proof_images') {
+            $images = is_array($value) ? $value : (json_decode((string) $value, true) ?: []);
+
+            return count($images).' ảnh';
         }
         if (isset(self::VALUE_LABELS[$field][(string) $value])) {
             return self::VALUE_LABELS[$field][(string) $value];

@@ -23,6 +23,28 @@ class PaymentPolicy
         return in_array($user->role, ['manager', 'finance'], true);
     }
 
+    /**
+     * The transfer screenshot goes to the staff member in charge of the booking, so they can forward it to the KOC.
+     */
+    public function viewProof(User $user, Payment $record): bool
+    {
+        if (! $user->is_active) {
+            return false;
+        }
+
+        return in_array($user->role, ['manager', 'finance'], true)
+            || ($user->role === 'staff' && $record->booking?->owner_id === $user->id);
+    }
+
+    /**
+     * Screenshots can be added to a recorded payment (one paid before this feature, or a missing page), never removed.
+     */
+    public function attachProof(User $user, Payment $record): bool
+    {
+        return in_array($user->role, ['manager', 'finance'], true)
+            && count($record->proofImages()) < Payment::MAX_PROOF_IMAGES;
+    }
+
     public function update(User $user, Payment $record): bool
     {
         return false;

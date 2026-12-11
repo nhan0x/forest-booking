@@ -66,6 +66,8 @@ class AdminPanelProvider extends PanelProvider
                 NavigationGroup::make('Quản trị')->collapsed(),
             ])
             ->sidebarCollapsibleOnDesktop()
+            ->databaseNotifications()
+            ->databaseNotificationsPollingInterval('30s')
             ->resources([
                 BookingResource::class,
                 BookingSourceRowResource::class,

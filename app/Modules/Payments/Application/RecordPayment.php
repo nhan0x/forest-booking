@@ -14,9 +14,12 @@ use Illuminate\Validation\ValidationException;
 /**
  * Records money that actually moved. Payouts are recorded directly from a video with an ads code (or a legacy
  * approved request; the manager may also record directly); refunds are money the KOC sent back and reduce what was paid.
+ * A payout for a video must carry the transfer screenshot; the staff member in charge is notified and can open it.
  */
 final class RecordPayment
 {
+    public function __construct(private NotifyBookingOwnerOfPayment $notify) {}
+
     public function handle(array $data): Payment
     {
         Gate::authorize('create', Payment::class);
@@ -29,10 +32,15 @@ final class RecordPayment
             'paid_at' => ['required', 'date', 'before_or_equal:today'],
             'reference' => ['nullable', 'string', 'max:255'],
             'notes' => ['nullable', 'string', 'max:2000'],
+            'proof_images' => ['nullable', 'array'],
         ])->validate();
         $data['kind'] ??= 'payment';
+        $data['proof_images'] = PaymentProofs::clean($data['proof_images'] ?? []) ?: null;
+        if (isset($data['video_id']) && $data['proof_images'] === null) {
+            throw ValidationException::withMessages(['data.proof_images' => 'Đính kèm ảnh chuyển khoản để nhân viên gửi lại cho KOC.']);
+        }
 
-        return DB::transaction(function () use ($data) {
+        $payment = DB::transaction(function () use ($data) {
             $request = isset($data['payment_request_id']) ? PaymentRequest::lockForUpdate()->findOrFail($data['payment_request_id']) : null;
             $video = isset($data['video_id']) ? Video::with(['booking.videos', 'booking.payments', 'payment'])->lockForUpdate()->findOrFail($data['video_id']) : null;
 
@@ -68,5 +76,8 @@ final class RecordPayment
 
             return $payment;
         });
+        $this->notify->paid($payment);
+
+        return $payment;
     }
 }

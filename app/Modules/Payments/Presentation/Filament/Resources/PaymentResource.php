@@ -4,6 +4,7 @@ namespace App\Modules\Payments\Presentation\Filament\Resources;
 
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Payments\Infrastructure\Persistence\Payment;
+use App\Modules\Payments\Presentation\Filament\PaymentProofUi;
 use App\Shared\Forms\MoneyInput;
 use App\Shared\Money;
 use Filament\Forms\Components\DatePicker;
@@ -48,6 +49,11 @@ class PaymentResource extends Resource
             DatePicker::make('paid_at')->label('Ngày chuyển tiền')->default(today())->required()->maxDate(today()),
             TextInput::make('reference')->label('Mã giao dịch / chứng từ')->maxLength(255),
             Textarea::make('notes')->label('Ghi chú')->maxLength(2000)->columnSpanFull(),
+            PaymentProofUi::upload()->columnSpanFull()
+                ->required(fn (Get $get): bool => $get('kind') === 'payment')
+                ->helperText(fn (Get $get): string => $get('kind') === 'payment'
+                    ? 'Ảnh chụp màn hình giao dịch thành công (JPG, PNG), tối đa '.Payment::MAX_PROOF_IMAGES.' ảnh. Nhân viên phụ trách nhận được ảnh này.'
+                    : 'Không bắt buộc: ảnh KOC gửi khi hoàn tiền.'),
         ])->columns(2);
     }
 
@@ -61,7 +67,14 @@ class PaymentResource extends Resource
                 ->description(fn (Payment $r) => $r->kind === 'refund' ? 'KOC hoàn tiền' : ($r->video_id ? 'Theo video #'.$r->video_id : ($r->payment_request_id ? 'Theo đề xuất #'.$r->payment_request_id : 'Chi trực tiếp'))),
             TextColumn::make('paid_at')->label('Ngày trả')->date('d/m/Y')->sortable(),
             TextColumn::make('reference')->label('Mã giao dịch')->searchable(),
+            TextColumn::make('proof_count')->label('Ảnh CK')
+                ->state(fn (Payment $r): int => count($r->proofImages()))
+                ->formatStateUsing(fn (int $state): string => $state > 0 ? $state.' ảnh' : 'Chưa có')
+                ->badge()->color(fn (int $state): string => $state > 0 ? 'success' : 'gray'),
             TextColumn::make('recorder.name')->label('Người ghi nhận'),
+        ])->recordActions([
+            PaymentProofUi::viewAction(fn (Payment $r) => $r->hasProof() ? collect([$r]) : collect()),
+            PaymentProofUi::attachAction(fn (Payment $r) => $r),
         ])->defaultSort('paid_at', 'desc')->poll('60s')->striped()->description('Sổ ghi nhận tiền đã chuyển, không thực hiện chuyển khoản. Các khoản đã ghi được giữ nguyên để đối soát.');
     }
 

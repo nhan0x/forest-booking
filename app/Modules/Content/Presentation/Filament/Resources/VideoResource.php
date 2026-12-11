@@ -12,6 +12,7 @@ use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Creators\Application\FindDuplicateCreator;
 use App\Modules\Payments\Application\RecordPayment;
+use App\Modules\Payments\Presentation\Filament\PaymentProofUi;
 use App\Shared\Concerns\ReportsActionErrors;
 use App\Shared\Forms\MoneyInput;
 use App\Shared\Money;
@@ -290,8 +291,11 @@ class VideoResource extends Resource
                     DatePicker::make('paid_at')->label('Ngày chuyển')->default(today())->maxDate(today())->required(),
                     TextInput::make('reference')->label('Mã giao dịch')->required()->maxLength(255),
                     Textarea::make('notes')->label('Ghi chú')->rows(2)->maxLength(2000),
+                    PaymentProofUi::upload()->required(),
                 ])
                 ->action(fn (Video $r, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RecordPayment::class)->handle(['video_id' => $r->id, ...$data]))),
+            PaymentProofUi::viewAction(fn (Video $r) => $isSampleOwner ? collect() : PaymentProofUi::paymentsForVideo($r)),
+            PaymentProofUi::attachAction(fn (Video $r) => $isSampleOwner ? null : $r->payment),
             EditAction::make()->label('Sửa')->using(fn (Video $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data, $record))),
             DeleteAction::make()->label('Xoá')
                 ->modalHeading(fn (Video $r) => 'Xoá video của @'.$r->booking->creator->tiktok_id)
