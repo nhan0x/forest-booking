@@ -74,8 +74,8 @@ class PaymentResource extends Resource
             TextColumn::make('recorder.name')->label('Người ghi nhận'),
         ])->recordActions([
             PaymentProofUi::viewAction(fn (Payment $r) => $r->hasProof() ? collect([$r]) : collect()),
-            PaymentProofUi::attachAction(fn (Payment $r) => $r),
-        ])->defaultSort('paid_at', 'desc')->poll('60s')->striped()->description('Sổ ghi nhận tiền đã chuyển, không thực hiện chuyển khoản. Các khoản đã ghi được giữ nguyên để đối soát.');
+            PaymentProofUi::editAction(),
+        ])->defaultSort('paid_at', 'desc')->poll('60s')->striped()->description('Sổ ghi nhận tiền đã chuyển, không thực hiện chuyển khoản. Bấm "Sửa" để chỉnh thông tin hoặc thêm ảnh chuyển khoản; mọi thay đổi được lưu trong Nhật ký thay đổi.');
     }
 
     public static function getEloquentQuery(): Builder

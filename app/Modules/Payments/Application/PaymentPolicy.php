@@ -45,9 +45,13 @@ class PaymentPolicy
             && count($record->proofImages()) < Payment::MAX_PROOF_IMAGES;
     }
 
+    /**
+     * Accounting and the manager correct a recorded payment (amount, date, code, note, screenshots); the audit log keeps
+     * every version.
+     */
     public function update(User $user, Payment $record): bool
     {
-        return false;
+        return in_array($user->role, ['manager', 'finance'], true);
     }
 
     public function delete(User $user, Payment $record): bool

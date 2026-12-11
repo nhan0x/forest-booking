@@ -9,6 +9,7 @@ use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource\Pages\ManageVideos;
 use App\Modules\Payments\Application\AttachPaymentProof;
 use App\Modules\Payments\Application\RecordPayment;
+use App\Modules\Payments\Application\UpdatePayment;
 use App\Modules\Payments\Infrastructure\Persistence\Payment;
 use App\Modules\Payments\Presentation\Filament\Resources\PaymentResource\Pages\ManagePayments;
 use Filament\Facades\Filament;
@@ -181,7 +182,7 @@ class PaymentProofTest extends TestCase
             ->assertMountedActionModalSeeHtml(route('payment-proofs.show', ['payment' => $video->fresh()->payment, 'index' => 0]));
     }
 
-    public function test_finance_adds_screenshots_to_an_older_payment_and_staff_cannot(): void
+    public function test_finance_edits_an_older_payment_from_the_ledger_and_adds_a_screenshot(): void
     {
         $this->as('manager');
         $payment = app(RecordPayment::class)->handle(['booking_id' => $this->booking->id, 'amount' => 1000, 'paid_at' => today()->toDateString(), 'reference' => 'CK-OLD']);
@@ -191,15 +192,57 @@ class PaymentProofTest extends TestCase
         $this->as('finance');
         Livewire::test(ManagePayments::class)
             ->assertTableActionHidden('viewProof', $payment)
-            ->callTableAction('attachProof', $payment, ['proof_images' => [UploadedFile::fake()->image('bo-sung.jpg')]])
+            ->assertTableActionVisible('edit', $payment)
+            ->callTableAction('edit', $payment, [
+                'amount' => 2000,
+                'paid_at' => today()->subDay()->toDateString(),
+                'reference' => 'CK-OLD-SUA',
+                'notes' => 'Sửa mã giao dịch',
+                'proof_images' => [UploadedFile::fake()->image('bo-sung.jpg')],
+            ])
             ->assertHasNoTableActionErrors()
             ->assertTableActionVisible('viewProof', $payment->fresh());
 
-        $this->assertCount(1, $payment->fresh()->proofImages());
+        $payment->refresh();
+        $this->assertSame(2000, $payment->amount);
+        $this->assertSame('CK-OLD-SUA', $payment->reference);
+        $this->assertSame(today()->subDay()->toDateString(), $payment->paid_at->toDateString());
+        $this->assertCount(1, $payment->proofImages());
         $this->assertStringContainsString('Đã thêm 1 ảnh chuyển khoản', $this->staff->notifications()->sole()->data['title']);
+        $this->assertDatabaseHas('audit_logs', ['entity_id' => $payment->id, 'event' => 'updated', 'actor_id' => User::where('role', 'finance')->value('id')]);
 
         $this->as($this->staff);
+        $this->assertFalse($this->staff->can('update', $payment));
         $this->expectException(AuthorizationException::class);
-        app(AttachPaymentProof::class)->handle($payment->fresh(), [$this->storedProof('khac.png')]);
+        app(AttachPaymentProof::class)->handle($payment, [$this->storedProof('khac.png')]);
+    }
+
+    public function test_edit_keeps_the_booking_within_its_fee_and_a_video_payout_keeps_a_screenshot(): void
+    {
+        $video = $this->videoAwaitingPayment();
+        $this->as('finance');
+        $payment = app(RecordPayment::class)->handle([
+            'video_id' => $video->id,
+            'amount' => $video->payable_amount,
+            'paid_at' => today()->toDateString(),
+            'reference' => 'CK-LIMIT',
+            'proof_images' => [$this->storedProof()],
+        ]);
+        $booking = $payment->booking->fresh(['videos', 'payments']);
+
+        $edit = fn (array $changes) => app(UpdatePayment::class)->handle($payment->fresh(), [
+            'amount' => $payment->amount,
+            'paid_at' => today()->toDateString(),
+            'reference' => 'CK-LIMIT',
+            'proof_images' => $payment->proofImages(),
+            ...$changes,
+        ]);
+
+        $this->assertThrows(fn () => $edit(['amount' => $booking->due + 1]), ValidationException::class, 'không vượt phần còn phải trả');
+        $this->assertThrows(fn () => $edit(['proof_images' => []]), ValidationException::class, 'ít nhất một ảnh');
+
+        $edit(['reference' => 'CK-LIMIT-2', 'proof_images' => [...$payment->proofImages(), $this->storedProof('trang-2.png')]]);
+        $this->assertSame('CK-LIMIT-2', $payment->fresh()->reference);
+        $this->assertCount(2, $payment->fresh()->proofImages());
     }
 }
