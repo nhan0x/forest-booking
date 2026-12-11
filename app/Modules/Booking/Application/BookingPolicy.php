@@ -28,13 +28,16 @@ class BookingPolicy
         return $user->role === 'manager' || ($user->role === 'staff' && $record->owner_id === $user->id);
     }
 
+    /**
+     * Whoever may edit a booking may remove one created by mistake, unless money was already paid for it.
+     */
     public function delete(User $user, Booking $record): bool
     {
-        return false;
+        return $this->update($user, $record) && $record->payments->isEmpty();
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return in_array($user->role, ['manager', 'staff'], true);
     }
 }

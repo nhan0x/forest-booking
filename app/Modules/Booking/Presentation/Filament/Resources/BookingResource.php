@@ -3,6 +3,7 @@
 namespace App\Modules\Booking\Presentation\Filament\Resources;
 
 use App\Models\User;
+use App\Modules\Booking\Application\DeleteBooking;
 use App\Modules\Booking\Application\FindBookingConflicts;
 use App\Modules\Booking\Application\RebookBooking;
 use App\Modules\Booking\Application\SampleBrandWorkspace;
@@ -19,6 +20,7 @@ use App\Shared\Money;
 use Carbon\Carbon;
 use Filament\Actions\Action;
 use Filament\Actions\ActionGroup;
+use Filament\Actions\DeleteAction;
 use Filament\Actions\EditAction;
 use Filament\Actions\ViewAction;
 use Filament\Forms\Components\Checkbox;
@@ -343,7 +345,17 @@ class BookingResource extends Resource
                         ->visible(fn () => Gate::allows('create', Booking::class))
                         ->url(fn (Booking $r) => static::getUrl(parameters: ['action' => 'create', 'actionArguments' => ['from' => $r->id]])),
                     EditAction::make()->label('Sửa')->using(fn (Booking $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveBooking::class)->handle($data, $record))),
-                ])->tooltip('Xem / sửa'),
+                    DeleteAction::make()->label('Xoá')
+                        ->modalHeading(fn (Booking $r) => 'Xoá đợt hợp tác của @'.$r->creator->tiktok_id)
+                        ->modalDescription(fn (Booking $r) => 'Đợt '.$r->code.' · tháng '.$r->cooperation_month->format('m/Y')
+                            .($r->videos->isEmpty() ? '' : ' và '.$r->videos->count().' video của đợt').' sẽ bị xoá hẳn.')
+                        ->successNotificationTitle('Đã xoá đợt hợp tác')
+                        ->using(fn (Booking $record, Action $action) => ReportsActionErrors::run($action, function () use ($record): bool {
+                            app(DeleteBooking::class)->handle($record);
+
+                            return true;
+                        })),
+                ])->tooltip('Xem / sửa / xoá'),
             ])->recordAction('view')->recordClasses(fn (Booking $record) => $record->is_overdue ? 'forest-overdue-row' : ($record->needs_reminder && ! static::isSampleOwner() ? 'forest-reminder-row' : null))->defaultSort('id', 'desc')->poll('60s')->emptyStateHeading('Chưa có đợt hợp tác')->striped();
     }
 

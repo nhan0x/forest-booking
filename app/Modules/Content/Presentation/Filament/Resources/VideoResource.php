@@ -6,13 +6,18 @@ use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
 use App\Modules\Content\Application\AddVideos;
+use App\Modules\Content\Application\DeleteVideo;
+use App\Modules\Content\Application\ResolveTikTokLink;
 use App\Modules\Content\Application\SaveVideo;
 use App\Modules\Content\Infrastructure\Persistence\Video;
+use App\Modules\Creators\Application\FindDuplicateCreator;
 use App\Modules\Payments\Application\RecordPayment;
 use App\Shared\Concerns\ReportsActionErrors;
 use App\Shared\Forms\MoneyInput;
 use App\Shared\Money;
 use Filament\Actions\Action;
+use Filament\Actions\DeleteAction;
+use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Forms\Components\DatePicker;
 use Filament\Forms\Components\Repeater;
@@ -29,9 +34,11 @@ use Filament\Tables\Filters\Filter;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 
 class VideoResource extends Resource
 {
@@ -126,12 +133,15 @@ class VideoResource extends Resource
             Select::make('booking_id')->label('Đợt hợp tác')
                 ->options(fn () => self::bookingOptions(Booking::visibleTo(auth()->user())))
                 ->searchable()->required()->disabledOn('edit')->dehydrated()->live()
-                ->afterStateUpdated(function (?string $state, Set $set, Get $get) use ($isSampleOwner): void {
-                    if ($isSampleOwner || ! $state || filled($get('payee'))) {
+                ->afterStateUpdated(function (?string $state, ?string $old, Set $set, Get $get) use ($isSampleOwner): void {
+                    $booking = $state ? Booking::find($state) : null;
+                    if ($isSampleOwner || ! $booking) {
                         return;
                     }
-                    $booking = Booking::find($state);
-                    if ($booking) {
+                    // Switching to another KOC replaces the payment details filled in for the previous one; typed ones stay.
+                    $previous = $old ? Booking::find($old) : null;
+                    $payee = trim((string) $get('payee'));
+                    if ($payee === '' || ($previous && $payee === SaveVideo::suggestedPayee($previous))) {
                         $set('payee', SaveVideo::suggestedPayee($booking));
                     }
                 }),
@@ -195,7 +205,8 @@ class VideoResource extends Resource
             TextColumn::make('booking.owner.name')->label('Phụ trách')->visible(! $isSampleOwner),
             TextColumn::make('product.name')->label('Sản phẩm')->badge()->color('info')->description(fn (Video $r) => $r->product?->brand)->placeholder('Chưa rõ'),
             TextColumn::make('published_at')->label('Ngày đăng')->date('d/m/Y')->placeholder('Chưa rõ ngày')->visible(! $isSampleOwner),
-            TextColumn::make('url')->label('Link video')->formatStateUsing(fn () => 'Mở video ↗')->url(fn (Video $r) => $r->url)->openUrlInNewTab()->color('primary'),
+            TextColumn::make('url')->label('Link video')->formatStateUsing(fn () => 'Mở video ↗')->url(fn (Video $r) => $r->url)->openUrlInNewTab()->color('primary')
+                ->description(fn (Video $r) => ($channel = self::otherChannel($r)) ? 'Kênh khác: @'.$channel : null),
             TextColumn::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->limit(22)
                 ->copyable()->copyableState(fn (?string $state): ?string => $state)->copyMessage('Đã chép mã ads')->placeholder($isSampleOwner ? 'Thiếu mã Spark' : 'Cần xin mã'),
             TextColumn::make('payable_amount')->label('Số tiền')
@@ -268,6 +279,7 @@ class VideoResource extends Resource
             Filter::make('period')->label('Ngày đăng')->schema([DatePicker::make('from')->label('Từ ngày'), DatePicker::make('until')->label('Đến ngày')])->query(fn (Builder $query, array $data) => $query->when($data['from'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '>=', $v))->when($data['until'] ?? null, fn ($q, $v) => $q->whereDate('published_at', '<=', $v)))->visible(! $isSampleOwner),
             Filter::make('missing_date')->label('Thiếu ngày đăng')->query(fn (Builder $query) => $query->whereNull('published_at'))->visible(! $isSampleOwner && ! $isFinance),
             Filter::make('missing_ads')->label($isSampleOwner ? 'Thiếu mã Spark Ads' : 'Thiếu mã ads')->query(fn (Builder $query) => $query->where(fn ($q) => $q->whereNull('ads_code')->orWhere('ads_code', '')))->visible(! $isFinance),
+            Filter::make('other_channel')->label('Link của kênh khác KOC')->query(fn (Builder $query) => $query->whereKey(self::videosOnAnotherChannel()))->visible(! $isFinance),
         ])->recordActions([
             Action::make('markPaid')->label('Đã chuyển')->icon('heroicon-o-banknotes')->color('primary')
                 ->visible(fn (Video $r) => ! $isSampleOwner && Gate::allows('pay', $r))
@@ -281,7 +293,54 @@ class VideoResource extends Resource
                 ])
                 ->action(fn (Video $r, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(RecordPayment::class)->handle(['video_id' => $r->id, ...$data]))),
             EditAction::make()->label('Sửa')->using(fn (Video $record, array $data, Action $action) => ReportsActionErrors::run($action, fn () => app(SaveVideo::class)->handle($data, $record))),
+            DeleteAction::make()->label('Xoá')
+                ->modalHeading(fn (Video $r) => 'Xoá video của @'.$r->booking->creator->tiktok_id)
+                ->modalDescription(fn (Video $r) => $r->url.' sẽ bị xoá hẳn khỏi đợt '.$r->booking->code.'.')
+                ->successNotificationTitle('Đã xoá video')
+                ->using(fn (Video $record, Action $action) => ReportsActionErrors::run($action, function () use ($record): bool {
+                    app(DeleteVideo::class)->handle($record);
+
+                    return true;
+                })),
+        ])->toolbarActions([
+            DeleteBulkAction::make()->label('Xoá video đã chọn')
+                ->modalHeading('Xoá các video đã chọn')
+                ->modalDescription('Các video này sẽ bị xoá hẳn. Video đã ghi nhận chuyển khoản được giữ lại.')
+                ->using(function (EloquentCollection $records, DeleteBulkAction $action): void {
+                    foreach ($records as $video) {
+                        try {
+                            app(DeleteVideo::class)->handle($video);
+                        } catch (ValidationException) {
+                            $action->reportBulkProcessingFailure();
+                        }
+                    }
+                }),
         ])->defaultSort($isFinance ? 'payment_due_at' : ($isSampleOwner ? 'id' : 'published_at'), $isFinance ? 'asc' : 'desc')->poll('60s')->striped();
+    }
+
+    /**
+     * The channel in the video link when it is not the booking's KOC, e.g. a clip of another KOC added to the wrong booking.
+     */
+    private static function otherChannel(Video $video): ?string
+    {
+        $channel = FindDuplicateCreator::normalize(ResolveTikTokLink::parseFull((string) $video->url)['handle'] ?? '');
+        $koc = FindDuplicateCreator::normalize($video->booking?->creator?->tiktok_id);
+
+        return $channel !== '' && $channel !== $koc ? $channel : null;
+    }
+
+    /**
+     * @return list<int> the visible videos whose link belongs to another channel than their booking's KOC
+     */
+    private static function videosOnAnotherChannel(): array
+    {
+        return Video::query()
+            ->whereHas('booking', fn (Builder $q) => $q->visibleTo(auth()->user()))
+            ->with(['booking:id,creator_id', 'booking.creator:id,tiktok_id'])
+            ->get(['id', 'url', 'booking_id'])
+            ->filter(fn (Video $video): bool => self::otherChannel($video) !== null)
+            ->values()
+            ->modelKeys();
     }
 
     public static function getEloquentQuery(): Builder

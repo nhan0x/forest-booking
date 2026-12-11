@@ -43,7 +43,7 @@ class VideoPaymentWorkflowTest extends TestCase
 
         $video = app(SaveVideo::class)->handle([
             'booking_id' => $this->booking->id,
-            'url' => 'https://www.tiktok.com/@koc/video/7999999999999999901',
+            'url' => 'https://www.tiktok.com/@'.$this->booking->creator->tiktok_id.'/video/7999999999999999901',
             'product_id' => $this->productId('Xịt'),
             'published_at' => today()->toDateString(),
             'ads_code' => '#ADS_CODE_TEST_123456789012345=',
@@ -84,7 +84,7 @@ class VideoPaymentWorkflowTest extends TestCase
 
         $video = app(SaveVideo::class)->handle([
             'booking_id' => $this->booking->id,
-            'url' => 'https://www.tiktok.com/@koc/video/7999999999999999902',
+            'url' => 'https://www.tiktok.com/@'.$this->booking->creator->tiktok_id.'/video/7999999999999999902',
             'product_id' => $this->productId('Xịt'),
             'published_at' => today()->toDateString(),
             'ads_code' => null,
@@ -118,7 +118,7 @@ class VideoPaymentWorkflowTest extends TestCase
         $customDue = today()->addDays(14)->toDateString();
         $video = app(SaveVideo::class)->handle([
             'booking_id' => $this->booking->id,
-            'url' => 'https://www.tiktok.com/@koc/video/7999999999999999903',
+            'url' => 'https://www.tiktok.com/@'.$this->booking->creator->tiktok_id.'/video/7999999999999999903',
             'product_id' => $this->productId('Xịt'),
             'published_at' => today()->toDateString(),
             'ads_code' => '#ADS_CODE_CUSTOM_DUE_123456789=',

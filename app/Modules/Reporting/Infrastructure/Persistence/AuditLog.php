@@ -23,7 +23,7 @@ class AuditLog extends Model
     ];
 
     /** @var array<string, string> */
-    public const EVENT_LABELS = ['created' => 'Tạo mới', 'updated' => 'Cập nhật', 'imported' => 'Nhập file', 'cleaned' => 'Dọn cảnh báo', 'reviewed' => 'Xác nhận đối chiếu'];
+    public const EVENT_LABELS = ['created' => 'Tạo mới', 'updated' => 'Cập nhật', 'deleted' => 'Xoá', 'imported' => 'Nhập file', 'cleaned' => 'Dọn cảnh báo', 'reviewed' => 'Xác nhận đối chiếu'];
 
     /** @var array<string, string> */
     private const FIELD_LABELS = [

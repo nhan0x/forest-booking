@@ -5,6 +5,7 @@ namespace App\Modules\Content\Application;
 use App\Modules\Booking\Application\SampleBrandWorkspace;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Content\Infrastructure\Persistence\Video;
+use App\Modules\Creators\Application\FindDuplicateCreator;
 use App\Modules\Payments\Application\RequestPayment;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -61,6 +62,9 @@ final class SaveVideo
             if ($existing) {
                 throw ValidationException::withMessages(['data.url' => 'Video đã có trong đợt '.$existing->booking->code.' ('.$existing->booking->owner->name.').']);
             }
+            if ($full && ! ($video && $video->video_key === $key)) {
+                self::assertLinkBelongsToKoc($full['handle'], $booking);
+            }
 
             $adsCode = isset($data['ads_code']) ? trim((string) $data['ads_code']) : null;
             $data['ads_code'] = $adsCode !== '' ? $adsCode : null;
@@ -95,6 +99,23 @@ final class SaveVideo
 
             return $video;
         });
+    }
+
+    /**
+     * A link names the channel that posted it: refuse a clip from another channel, so one KOC's videos never land
+     * in another KOC's booking because the wrong booking was picked. Short links that hide the channel pass.
+     *
+     * @throws ValidationException
+     */
+    private static function assertLinkBelongsToKoc(string $channel, Booking $booking): void
+    {
+        $koc = FindDuplicateCreator::normalize($booking->creator->tiktok_id);
+        $channel = FindDuplicateCreator::normalize($channel);
+        if ($channel === '' || $channel === $koc) {
+            return;
+        }
+
+        throw ValidationException::withMessages(['data.url' => "Link này là video của kênh @{$channel}, không phải của KOC trong đợt đã chọn (@{$koc}). Kiểm tra lại đợt hợp tác; nếu KOC đã đổi tên kênh thì sửa ID TikTok của KOC trước."]);
     }
 
     /**

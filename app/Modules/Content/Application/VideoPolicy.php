@@ -40,13 +40,16 @@ class VideoPolicy
             && ($record->payable_amount ?? 0) > 0;
     }
 
+    /**
+     * Whoever may edit a video may remove it when it was added by mistake, unless money was already sent for it.
+     */
     public function delete(User $user, Video $record): bool
     {
-        return false;
+        return $this->update($user, $record) && $record->payment === null;
     }
 
     public function deleteAny(User $user): bool
     {
-        return false;
+        return in_array($user->role, ['manager', 'staff'], true);
     }
 }
