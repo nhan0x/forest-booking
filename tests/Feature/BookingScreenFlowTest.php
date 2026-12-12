@@ -57,17 +57,10 @@ class BookingScreenFlowTest extends TestCase
         $this->assertSame('2026-12-20', Booking::where('creator_id', $creator->id)->firstOrFail()->air_deadline->toDateString());
     }
 
-    public function test_add_videos_from_the_booking_row_and_quick_tabs(): void
+    public function test_the_booking_list_has_no_add_video_button_and_quick_tabs_work(): void
     {
         $booking = Booking::where('owner_id', $this->staff->id)->where('status', 'active')->firstOrFail();
-        $before = $booking->videos()->count();
-        Livewire::test(ManageBookings::class)
-            ->callTableAction('addVideos', $booking, ['product_id' => $this->productId('Xịt'), 'published_at' => today()->toDateString(), 'videos' => [
-                ['url' => "https://www.tiktok.com/@{$booking->creator->tiktok_id}/video/7811111111111111111"],
-                ['url' => "https://www.tiktok.com/@{$booking->creator->tiktok_id}/video/7811111111111111112"],
-            ]])
-            ->assertHasNoTableActionErrors()->assertNotified();
-        $this->assertSame($before + 2, $booking->videos()->count());
+        Livewire::test(ManageBookings::class)->assertTableActionDoesNotExist('addVideos');
 
         $booking->videos()->delete();
         $booking->update(['sample_status' => 'sent', 'sent_at' => today()->subDays(9), 'air_deadline' => today()->subDay()]);

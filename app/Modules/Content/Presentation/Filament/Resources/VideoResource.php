@@ -36,7 +36,6 @@ use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection as EloquentCollection;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Js;
 use Illuminate\Support\Str;
@@ -127,43 +126,6 @@ class VideoResource extends Resource
         $set('../../videos', AddVideos::spreadPastedList($get('../../videos') ?? [], $row, $field, $state));
     }
 
-    /**
-     * The "Thêm video" modal, shared by the video page and each booking row.
-     */
-    public static function configureAddVideos(Action $action): Action
-    {
-        return $action->label('Thêm video')->modalHeading('Thêm video')
-            ->modalDescription('Mỗi dòng là một video. Dán cả danh sách link (mỗi link một dòng) vào ô Link là tự tách thành từng dòng; dán danh sách mã ads vào ô Mã ads thì mã thứ nhất vào video thứ nhất, lần lượt theo thứ tự. Copy 2 cột link + mã ads từ Sheet dán vào ô Link cũng được.')
-            ->successNotificationTitle(fn (array $data) => 'Đã thêm '.count($data['videos'] ?? []).' video');
-    }
-
-    /**
-     * Save every row of the "Thêm video" modal, pointing errors back at the row that caused them.
-     *
-     * @param  array<string, mixed>  $data
-     * @return list<Video>
-     *
-     * @throws ValidationException
-     */
-    public static function addVideos(array $data, Action $action): array
-    {
-        $form = 'mountedActions.'.$action->getNestingIndex().'.data';
-        // Saved data lists the rows as 0, 1, 2…; the form keys them by its own row ids, which errors must use.
-        $rows = array_values($data['videos'] ?? []);
-        $rowKeys = array_keys(data_get($action->getLivewire(), $form.'.videos') ?? []);
-        if (count($rowKeys) === count($rows)) {
-            $rows = array_combine($rowKeys, $rows);
-        }
-        unset($data['videos']);
-        try {
-            $videos = app(AddVideos::class)->handle($data, $rows);
-        } catch (ValidationException $e) {
-            throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(fn (array $messages, string $field) => [$form.'.'.$field => $messages])->all());
-        }
-
-        return $videos;
-    }
-
     public static function form(Schema $schema): Schema
     {
         $isSampleOwner = SampleBrandWorkspace::isOwner(auth()->user());
@@ -171,9 +133,7 @@ class VideoResource extends Resource
         return $schema->components([
             Select::make('booking_id')->label('Đợt hợp tác')
                 ->options(fn () => self::bookingOptions(Booking::visibleTo(auth()->user())))
-                ->searchable()->required()->dehydrated()->live()
-                // Opened from a booking row, the booking is already chosen.
-                ->disabled(fn (string $operation, ?Model $record): bool => $operation === 'edit' || $record instanceof Booking)
+                ->searchable()->required()->disabledOn('edit')->dehydrated()->live()
                 ->afterStateUpdated(function (?string $state, ?string $old, Set $set, Get $get) use ($isSampleOwner): void {
                     $booking = $state ? Booking::find($state) : null;
                     if ($isSampleOwner || ! $booking) {
@@ -187,11 +147,7 @@ class VideoResource extends Resource
                     }
                 }),
             TextInput::make('url')->label('Link video TikTok')->url()->required()->maxLength(2000)->hiddenOn('create'),
-            Select::make('product_id')->label('Sản phẩm gắn link')->options(function (?Model $record) use ($isSampleOwner): array {
-                $current = [$record instanceof Video ? $record->product_id : null];
-
-                return $isSampleOwner ? SampleBrandWorkspace::productOptions($current) : Product::options($current);
-            })->required(),
+            Select::make('product_id')->label('Sản phẩm gắn link')->options(fn (?Video $record) => $isSampleOwner ? SampleBrandWorkspace::productOptions([$record?->product_id]) : Product::options([$record?->product_id]))->required(),
             DatePicker::make('published_at')->label($isSampleOwner ? 'Ngày đăng (không bắt buộc)' : 'Ngày đăng thực tế')->default($isSampleOwner ? null : today())->required(! $isSampleOwner),
             Textarea::make('ads_code')->label($isSampleOwner ? 'Mã Spark Ads' : 'Mã ads')->maxLength(2000)->hiddenOn('create')
                 ->live(onBlur: true)

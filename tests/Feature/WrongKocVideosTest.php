@@ -69,22 +69,6 @@ class WrongKocVideosTest extends TestCase
         $this->assertSame($before, Video::count());
     }
 
-    public function test_the_booking_row_add_video_button_saves_nothing_when_a_link_is_from_another_channel(): void
-    {
-        $before = Video::count();
-        $page = Livewire::test(ManageBookings::class)
-            ->callTableAction('addVideos', $this->booking, [
-                'videos' => [
-                    ['url' => $this->link($this->booking, '7900000000000000003')],
-                    ['url' => $this->link($this->otherBooking, '7900000000000000004')],
-                ],
-                'published_at' => today()->toDateString(),
-            ]);
-
-        $this->assertStringContainsString('kênh @'.$this->otherBooking->creator->tiktok_id, $page->errors()->first('mountedActions.0.data.videos.1.url'));
-        $this->assertSame($before, Video::count());
-    }
-
     public function test_an_old_video_on_another_channel_can_still_be_edited_without_changing_its_link(): void
     {
         $legacy = Video::create(['booking_id' => $this->booking->id, 'video_key' => '7900000000000000005', 'url' => $this->link($this->otherBooking, '7900000000000000005'), 'product_id' => $this->productId('Xịt')]);

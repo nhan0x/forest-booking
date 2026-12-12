@@ -30,7 +30,7 @@ class ManageBookings extends ManageRecords
             return "Forest Hair & Yoneya · Tự đồng bộ lúc {$time} mỗi tối.";
         }
 
-        return 'Mỗi dòng là một đợt hợp tác với một KOC. Bấm vào dòng để xem chi tiết, "Thêm video" khi KOC đã đăng clip.';
+        return 'Mỗi dòng là một đợt hợp tác với một KOC. Bấm vào dòng để xem chi tiết, KOC đăng clip thì thêm link ở trang Video.';
     }
 
     protected function getHeaderActions(): array

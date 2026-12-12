@@ -11,8 +11,6 @@ use App\Modules\Booking\Application\SaveBooking;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
-use App\Modules\Content\Application\SaveVideo;
-use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
 use App\Modules\Creators\Application\FindDuplicateCreator;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use App\Shared\Concerns\ReportsActionErrors;
@@ -291,24 +289,6 @@ class BookingResource extends Resource
             SelectFilter::make('stage')->label('Bước')->options(BookingStage::options())->multiple()->visible(fn () => ! static::isSampleOwner()),
         ])->filtersTriggerAction(fn (Action $action) => $action->button()->label('Lọc'))
             ->recordActions([
-                VideoResource::configureAddVideos(Action::make('addVideos'))
-                    ->icon('heroicon-o-plus')->button()->size('sm')->color('primary')
-                    ->visible(fn (Booking $record) => $record->status === 'active' && Gate::allows('update', $record))
-                    ->modalHeading(fn (Booking $record) => 'Thêm video · @'.$record->creator->tiktok_id)
-                    ->schema(fn (Schema $schema) => VideoResource::form($schema->operation('create')))
-                    ->mountUsing(function (Schema $schema, Booking $record): void {
-                        $schema->fill();
-                        $schema->rawState([
-                            ...$schema->getRawState(),
-                            'booking_id' => $record->id,
-                            'product_id' => $record->sample_products[0] ?? null,
-                            'payee' => static::isSampleOwner() ? null : SaveVideo::suggestedPayee($record),
-                        ]);
-                    })
-                    ->action(function (array $data, Action $action): void {
-                        VideoResource::addVideos($data, $action);
-                        $action->success();
-                    }),
                 ActionGroup::make([
                     ViewAction::make()->label('Chi tiết')->schema(fn () => static::isSampleOwner() ? [
                         Section::make('Thông tin hàng mẫu (theo Sheet)')->schema([

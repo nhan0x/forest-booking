@@ -3,12 +3,14 @@
 namespace App\Modules\Content\Presentation\Filament\Resources\VideoResource\Pages;
 
 use App\Modules\Booking\Application\SampleBrandWorkspace;
+use App\Modules\Content\Application\AddVideos;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
 use App\Shared\Export\XlsxWriter;
 use Filament\Actions\Action;
 use Filament\Actions\CreateAction;
 use Filament\Resources\Pages\ManageRecords;
+use Illuminate\Validation\ValidationException;
 
 class ManageVideos extends ManageRecords
 {
@@ -53,9 +55,23 @@ class ManageVideos extends ManageRecords
                             $v->ads_code,
                         ])
                 )),
-            VideoResource::configureAddVideos(CreateAction::make())
+            CreateAction::make()->label('Thêm video')->modalHeading('Thêm video')
+                ->modalDescription('Mỗi dòng là một video. Dán cả danh sách link (mỗi link một dòng) vào ô Link là tự tách thành từng dòng; dán danh sách mã ads vào ô Mã ads thì mã thứ nhất vào video thứ nhất, lần lượt theo thứ tự. Copy 2 cột link + mã ads từ Sheet dán vào ô Link cũng được.')
+                ->successNotificationTitle(fn (array $data) => 'Đã thêm '.count($data['videos'] ?? []).' video')
                 ->using(function (array $data, Action $action): ?Video {
-                    $videos = VideoResource::addVideos($data, $action);
+                    $form = 'mountedActions.'.$action->getNestingIndex().'.data';
+                    // Saved data lists the rows as 0, 1, 2…; the form keys them by its own row ids, which errors must use.
+                    $rows = array_values($data['videos'] ?? []);
+                    $rowKeys = array_keys(data_get($action->getLivewire(), $form.'.videos') ?? []);
+                    if (count($rowKeys) === count($rows)) {
+                        $rows = array_combine($rowKeys, $rows);
+                    }
+                    unset($data['videos']);
+                    try {
+                        $videos = app(AddVideos::class)->handle($data, $rows);
+                    } catch (ValidationException $e) {
+                        throw ValidationException::withMessages(collect($e->errors())->mapWithKeys(fn (array $messages, string $field) => [$form.'.'.$field => $messages])->all());
+                    }
 
                     return $videos === [] ? null : end($videos);
                 }),
