@@ -47,11 +47,7 @@ class AdminPanelProvider extends PanelProvider
             ->brandLogoHeight('42px')
             ->darkMode(false)
             ->sidebarWidth('235px')
-            ->homeUrl(fn () => match (auth()->user()?->role) {
-                'staff' => BookingResource::getUrl(),
-                'finance' => VideoResource::getUrl(),
-                default => Overview::getUrl(),
-            })
+            ->homeUrl(fn () => auth()->user()?->role === 'finance' ? VideoResource::getUrl() : BookingResource::getUrl())
             ->renderHook('panels::head.end', fn () => new HtmlString('<link rel="stylesheet" href="/css/forest.css?v=19">'))
             ->renderHook('panels::head.end', fn () => new HtmlString('<script>try{if(matchMedia("(min-width:1024px)").matches){localStorage.setItem("filament:sidebar:open","false");localStorage.setItem("filament:sidebar:desktop_open","false")}}catch(e){}</script>'))
             ->renderHook('panels::auth.login.form.after', fn () => view('filament.demo-notice'))
@@ -62,7 +58,6 @@ class AdminPanelProvider extends PanelProvider
             ->navigationGroups([
                 NavigationGroup::make('Hợp tác KOC'),
                 NavigationGroup::make('Thanh toán'),
-                NavigationGroup::make('Báo cáo'),
                 NavigationGroup::make('Quản trị')->collapsed(),
             ])
             ->sidebarCollapsibleOnDesktop()

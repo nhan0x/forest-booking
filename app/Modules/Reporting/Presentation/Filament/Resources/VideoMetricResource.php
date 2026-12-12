@@ -29,6 +29,9 @@ class VideoMetricResource extends Resource
 
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-arrow-trending-up';
 
+    /** Hidden while the project is scoped down to bookings, videos and payments. */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?int $navigationSort = 2;
 
     protected static string|\UnitEnum|null $navigationGroup = 'Báo cáo';

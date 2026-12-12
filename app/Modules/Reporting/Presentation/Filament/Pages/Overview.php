@@ -15,6 +15,9 @@ class Overview extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-squares-2x2';
 
+    /** Hidden while the project is scoped down to bookings, videos and payments. */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $navigationLabel = 'Tổng quan';
 
     protected static ?int $navigationSort = 0;

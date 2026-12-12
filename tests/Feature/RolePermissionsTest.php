@@ -28,7 +28,7 @@ class RolePermissionsTest extends TestCase
     /**
      * @param  list<string>  $allowed
      */
-    private function assertOnlyOpens(string $role, array $allowed): void
+    private function assertOnlyOpens(string $role, array $allowed, array $hiddenFromMenu = []): void
     {
         $this->actingAs(User::where('role', $role)->firstOrFail());
         foreach (self::PAGES as $page) {
@@ -39,7 +39,7 @@ class RolePermissionsTest extends TestCase
         }
         foreach (self::PAGES as $page) {
             $menu = $this->get('/admin/'.$allowed[0])->getContent();
-            $this->assertSame(in_array($page, $allowed, true), str_contains($menu, 'href="'.url('/admin/'.$page).'"'), "{$role} menu link for {$page}");
+            $this->assertSame(in_array($page, $allowed, true) && ! in_array($page, $hiddenFromMenu, true), str_contains($menu, 'href="'.url('/admin/'.$page).'"'), "{$role} menu link for {$page}");
         }
     }
 
@@ -55,7 +55,7 @@ class RolePermissionsTest extends TestCase
 
     public function test_manager_keeps_everything(): void
     {
-        $this->assertOnlyOpens('manager', self::PAGES);
+        $this->assertOnlyOpens('manager', self::PAGES, ['overview', 'cost-report', 'video-sales', 'audit-logs']);
     }
 
     public function test_accounting_sees_only_approved_or_paid_requests(): void
@@ -97,7 +97,7 @@ class RolePermissionsTest extends TestCase
 
     public function test_each_role_lands_on_its_own_start_page(): void
     {
-        foreach (['manager' => '/admin/overview', 'staff' => '/admin/bookings', 'finance' => '/admin/videos'] as $role => $home) {
+        foreach (['manager' => '/admin/bookings', 'staff' => '/admin/bookings', 'finance' => '/admin/videos'] as $role => $home) {
             $this->actingAs(User::where('role', $role)->firstOrFail());
             $this->assertStringEndsWith($home, filament()->getHomeUrl() ?? '');
             $this->get('/admin/tasks')->assertNotFound();

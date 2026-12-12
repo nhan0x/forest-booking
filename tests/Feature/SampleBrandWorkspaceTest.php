@@ -46,7 +46,7 @@ class SampleBrandWorkspaceTest extends TestCase
         $this->assertStringEndsWith('/admin/bookings', filament()->getHomeUrl() ?? '');
 
         $this->actingAs($manager);
-        $this->assertStringEndsWith('/admin/overview', filament()->getHomeUrl() ?? '');
+        $this->assertStringEndsWith('/admin/bookings', filament()->getHomeUrl() ?? '');
     }
 
     public function test_unified_bookings_page_separates_two_brands_and_dual_brand_kocs_for_be_dau_only(): void

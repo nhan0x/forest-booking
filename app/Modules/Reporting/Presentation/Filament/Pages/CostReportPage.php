@@ -13,6 +13,9 @@ class CostReportPage extends Page
 {
     protected static string|\BackedEnum|null $navigationIcon = 'heroicon-o-chart-bar';
 
+    /** Hidden while the project is scoped down to bookings, videos and payments. */
+    protected static bool $shouldRegisterNavigation = false;
+
     protected static ?string $navigationLabel = 'Chi phí & hiệu quả';
 
     protected static ?int $navigationSort = 1;
