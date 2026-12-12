@@ -38,7 +38,8 @@ class RolePermissionsTest extends TestCase
                 : $response->assertForbidden();
         }
         foreach (self::PAGES as $page) {
-            $menu = $this->get('/admin/'.$allowed[0])->getContent();
+            // Read the menu from a list page: the hidden overview page still links to the cost report in its body.
+            $menu = $this->get('/admin/'.(in_array('bookings', $allowed, true) ? 'bookings' : $allowed[0]))->getContent();
             $this->assertSame(in_array($page, $allowed, true) && ! in_array($page, $hiddenFromMenu, true), str_contains($menu, 'href="'.url('/admin/'.$page).'"'), "{$role} menu link for {$page}");
         }
     }
