@@ -6,7 +6,6 @@ use App\Models\User;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Booking\Infrastructure\Persistence\BookingSourceRow;
 use App\Modules\Content\Application\AddVideos;
-use App\Modules\Content\Application\BulkAddVideos;
 use App\Modules\Content\Application\ResolveTikTokLink;
 use App\Modules\Content\Infrastructure\Persistence\Video;
 use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
@@ -36,27 +35,6 @@ class BulkVideoLinksTest extends TestCase
     private function booking(User $staff): Booking
     {
         return Booking::where('owner_id', $staff->id)->where('status', 'active')->firstOrFail();
-    }
-
-    public function test_paste_mixes_full_and_short_links_skipping_duplicates_and_dead_links(): void
-    {
-        $staff = User::where('email', 'thao@forest.test')->firstOrFail();
-        $this->actingAs($staff);
-        $booking = $this->booking($staff);
-        $koc = $booking->creator->tiktok_id;
-        $existing = Video::firstOrFail();
-
-        $result = app(BulkAddVideos::class)->handle([
-            'booking_id' => $booking->id, 'product_id' => $this->productId('Xịt'), 'published_at' => '2026-11-13',
-            'links' => "Clip 1: https://vt.tiktok.com/ZSgood1/\nhttps://www.tiktok.com/@{$koc}/video/7222222222222222222?lang=vi\nhttps://www.tiktok.com/@{$koc}/video/7222222222222222222\n{$existing->url}\nhttps://vt.tiktok.com/ZSdead/",
-        ]);
-
-        $this->assertCount(2, $result['added']);
-        $this->assertCount(3, $result['failed']);
-        $this->assertStringContainsString('Video đã có trong đợt', $result['failed'][0]['reason']);
-        $this->assertStringContainsString('Không mở được link rút gọn', $result['failed'][2]['reason']);
-        $this->assertDatabaseHas('videos', ['video_key' => '7111111111111111111', 'url' => 'https://www.tiktok.com/@'.$booking->creator->tiktok_id.'/video/7111111111111111111', 'booking_id' => $booking->id]);
-        $this->assertDatabaseHas('videos', ['video_key' => '7222222222222222222', 'url' => 'https://www.tiktok.com/@'.$koc.'/video/7222222222222222222']);
     }
 
     public function test_add_video_form_saves_each_link_with_its_own_ads_code(): void

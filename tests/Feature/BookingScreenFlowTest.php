@@ -62,7 +62,10 @@ class BookingScreenFlowTest extends TestCase
         $booking = Booking::where('owner_id', $this->staff->id)->where('status', 'active')->firstOrFail();
         $before = $booking->videos()->count();
         Livewire::test(ManageBookings::class)
-            ->callTableAction('addVideos', $booking, ['links' => "https://www.tiktok.com/@{$booking->creator->tiktok_id}/video/7811111111111111111\nhttps://www.tiktok.com/@{$booking->creator->tiktok_id}/video/7811111111111111112", 'product_id' => $this->productId('Xịt'), 'published_at' => today()->toDateString()])
+            ->callTableAction('addVideos', $booking, ['product_id' => $this->productId('Xịt'), 'published_at' => today()->toDateString(), 'videos' => [
+                ['url' => "https://www.tiktok.com/@{$booking->creator->tiktok_id}/video/7811111111111111111"],
+                ['url' => "https://www.tiktok.com/@{$booking->creator->tiktok_id}/video/7811111111111111112"],
+            ]])
             ->assertHasNoTableActionErrors()->assertNotified();
         $this->assertSame($before + 2, $booking->videos()->count());
 

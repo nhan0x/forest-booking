@@ -11,7 +11,8 @@ use App\Modules\Booking\Application\SaveBooking;
 use App\Modules\Booking\Domain\BookingStage;
 use App\Modules\Booking\Infrastructure\Persistence\Booking;
 use App\Modules\Catalog\Infrastructure\Persistence\Product;
-use App\Modules\Content\Application\BulkAddVideos;
+use App\Modules\Content\Application\SaveVideo;
+use App\Modules\Content\Presentation\Filament\Resources\VideoResource;
 use App\Modules\Creators\Application\FindDuplicateCreator;
 use App\Modules\Creators\Infrastructure\Persistence\Creator;
 use App\Shared\Concerns\ReportsActionErrors;
@@ -31,7 +32,6 @@ use Filament\Forms\Components\TextInput;
 use Filament\Forms\Components\Toggle;
 use Filament\Infolists\Components\RepeatableEntry;
 use Filament\Infolists\Components\TextEntry;
-use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Schemas\Components\Section;
 use Filament\Schemas\Components\Utilities\Get;
@@ -291,28 +291,23 @@ class BookingResource extends Resource
             SelectFilter::make('stage')->label('Bước')->options(BookingStage::options())->multiple()->visible(fn () => ! static::isSampleOwner()),
         ])->filtersTriggerAction(fn (Action $action) => $action->button()->label('Lọc'))
             ->recordActions([
-                Action::make('addVideos')->label('Thêm video')->icon('heroicon-o-plus')->button()->size('sm')->color('primary')
-                    ->visible(fn (Booking $r) => $r->status === 'active' && Gate::allows('update', $r))
-                    ->modalHeading(fn (Booking $r) => 'Thêm video · @'.$r->creator->tiktok_id)
-                    ->modalDescription(fn () => static::isSampleOwner()
-                        ? 'Dán một hoặc nhiều link video TikTok (mỗi link một dòng). Nếu có mã Spark Ads, dán kèm theo thứ tự tương ứng.'
-                        : 'Dán một hoặc nhiều link, mỗi link một dòng. Link rút gọn vt.tiktok.com tự được mở để lấy ID.')
-                    ->schema(fn () => static::isSampleOwner() ? [
-                        Textarea::make('links')->label('Link video')->rows(3)->required()->placeholder("https://www.tiktok.com/@koc/video/...\nhttps://vt.tiktok.com/..."),
-                        Textarea::make('ads_code')->label('Mã Spark Ads (nếu có)')->rows(2)->placeholder('#abc...= (dán nhiều mã cách nhau bằng dấu cách hoặc xuống dòng)'),
-                        Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => SampleBrandWorkspace::productOptions())->default(fn (Booking $record) => $record->sample_products[0] ?? null)->required(),
-                        DatePicker::make('published_at')->label('Ngày đăng (không bắt buộc)')->maxDate(today()),
-                    ] : [
-                        Textarea::make('links')->label('Link video')->rows(4)->required()->placeholder("https://vt.tiktok.com/...\nhttps://www.tiktok.com/@koc/video/..."),
-                        Select::make('product_id')->label('Sản phẩm gắn link')->options(fn () => Product::options())->default(fn (Booking $record) => $record->sample_products[0] ?? null)->required(),
-                        DatePicker::make('published_at')->label('Ngày đăng')->default(today())->maxDate(today())->required(),
-                        TextInput::make('ads_code')->label('Mã ads (nếu có)'),
-                    ])
-                    ->action(function (Booking $record, array $data): void {
-                        $result = app(BulkAddVideos::class)->handle([...$data, 'booking_id' => $record->id]);
-                        Notification::make()->title('Đã thêm '.count($result['added']).' video'.($result['failed'] ? ', '.count($result['failed']).' link không thêm được' : ''))
-                            ->body(collect($result['failed'])->map(fn ($f) => '• '.$f['link'].' — '.$f['reason'])->implode("\n") ?: null)
-                            ->{$result['failed'] ? 'warning' : 'success'}()->persistent((bool) $result['failed'])->send();
+                VideoResource::configureAddVideos(Action::make('addVideos'))
+                    ->icon('heroicon-o-plus')->button()->size('sm')->color('primary')
+                    ->visible(fn (Booking $record) => $record->status === 'active' && Gate::allows('update', $record))
+                    ->modalHeading(fn (Booking $record) => 'Thêm video · @'.$record->creator->tiktok_id)
+                    ->schema(fn (Schema $schema) => VideoResource::form($schema->operation('create')))
+                    ->mountUsing(function (Schema $schema, Booking $record): void {
+                        $schema->fill();
+                        $schema->rawState([
+                            ...$schema->getRawState(),
+                            'booking_id' => $record->id,
+                            'product_id' => $record->sample_products[0] ?? null,
+                            'payee' => static::isSampleOwner() ? null : SaveVideo::suggestedPayee($record),
+                        ]);
+                    })
+                    ->action(function (array $data, Action $action): void {
+                        VideoResource::addVideos($data, $action);
+                        $action->success();
                     }),
                 ActionGroup::make([
                     ViewAction::make()->label('Chi tiết')->schema(fn () => static::isSampleOwner() ? [
